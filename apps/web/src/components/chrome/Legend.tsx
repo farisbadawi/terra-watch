@@ -84,7 +84,7 @@ export function Legend({ forceCollapsed = false }: { forceCollapsed?: boolean })
             transition={{ duration: 0.26, ease: ease.outExpo }}
             className="overflow-hidden"
           >
-            <div className="flex max-h-[min(58vh,520px)] flex-col gap-3 overflow-y-auto px-3 pb-3">
+            <div className="flex max-h-[min(62vh,560px)] flex-col gap-3 overflow-y-auto px-3 pb-3">
               {shown.length > 0 && (
                 <ul className="grid grid-cols-2 gap-x-2 gap-y-1.5">
                   {shown.map((g) => {
@@ -123,7 +123,7 @@ export function Legend({ forceCollapsed = false }: { forceCollapsed?: boolean })
                 {layers.groups.earthquakes && (
                   <Row
                     icon={<Sizes />}
-                    text={pro ? 'Quake size scales with magnitude' : 'Bigger dot, bigger quake'}
+                    text={pro ? 'Quake size by magnitude' : 'Bigger dot, bigger quake'}
                   />
                 )}
               </Group>
@@ -141,16 +141,12 @@ export function Legend({ forceCollapsed = false }: { forceCollapsed?: boolean })
                   )}
                   <Row
                     icon={<Outline emergency solid />}
-                    text={
-                      pro ? 'Tornado or flash flood emergency' : 'Emergency: rare, life threatening'
-                    }
+                    text={pro ? 'TOR or FFW emergency' : 'Emergency: life threatening'}
                   />
                   {layers.groups.storms && (
                     <Row
                       icon={<Cone />}
-                      text={
-                        pro ? 'NHC cone, ~67% of track errors' : 'Where the storm center may go'
-                      }
+                      text={pro ? 'Track cone' : 'Where the storm center may go'}
                     />
                   )}
                 </Group>

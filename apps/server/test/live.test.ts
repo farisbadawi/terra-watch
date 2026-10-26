@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import {
   firesResponseSchema,
   isAlert,
@@ -11,39 +10,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadEnv } from '../src/env';
+import { E2E_NOW, upstream } from './upstream';
 
-const fx = (p: string) => readFileSync(new URL(`../src/sources/${p}`, import.meta.url), 'utf8');
 const env = loadEnv({ LOG_LEVEL: 'silent', CACHE_DIR: '' });
-
-/** Serves recorded upstream payloads by URL. `down` makes chosen hosts fail. */
-function upstream(down: RegExp | null = null) {
-  const routes: Array<[RegExp, () => string]> = [
-    [/eonet\.gsfc\.nasa\.gov/, () => fx('eonet/fixtures/events.json')],
-    [/gdacsapi\/api\/events/, () => fx('gdacs/fixtures/events.json')],
-    [/gdacsapi\/api\/polygons/, () => fx('gdacs/fixtures/tc-geometry.json')],
-    [/CurrentStorms\.json/, () => fx('nhc/fixtures/current-storms.json')],
-    [/MapServer\?f=json/, () => fx('nhc/fixtures/mapserver.json')],
-    [/MapServer\/162\/query/, () => fx('nhc/fixtures/ep2-forecast-points.json')],
-    [/MapServer\/164\/query/, () => fx('nhc/fixtures/ep2-forecast-cone.json')],
-    [/MapServer\/167\/query/, () => fx('nhc/fixtures/ep2-past-points.json')],
-    [/MapServer\/\d+\/query/, () => '{"features":[]}'],
-    [/api\.weather\.gov\/alerts/, () => fx('nws/fixtures/alerts.json')],
-    [/api\.weather\.gov\/zones/, () => fx('nws/fixtures/zone-NMC003.json')],
-    [/climo\/reports\/\d+_rpts\.csv/, () => fx('spc/fixtures/reports-260518.csv')],
-    [/day1otlk_(\w+)\.nolyr/, () => '{"features":[]}'],
-    [/spc_mcd\.geojson/, () => fx('spc/fixtures/mcd.json')],
-    [/firms\.modaps/, () => fx('firms/fixtures/viirs-24h.csv')],
-  ];
-  return async (url: string) => {
-    if (down?.test(url)) throw new Error('connect ECONNREFUSED');
-    const outlook = /day1otlk_(\w+)\.nolyr/.exec(url);
-    if (outlook) return new Response(fx(`spc/fixtures/day1otlk_${outlook[1]}.json`));
-    const hit = routes.find(([re]) => re.test(url));
-    return hit ? new Response(hit[1]()) : new Response('not found', { status: 404 });
-  };
-}
-
-const NOW = Date.parse('2026-10-26T21:30:00Z');
+const NOW = E2E_NOW;
 const setup = (down: RegExp | null = null) =>
   buildApp({ env, fetch: upstream(down), now: () => NOW, logger: false });
 
@@ -65,11 +35,28 @@ describe('GET /api/events/live', () => {
     expect(arnab?.source).toBe('gdacs');
     expect(arnab?.details.forecast.length).toBeGreaterThan(0);
 
-    expect(body.events.some((e) => isAlert(e) && e.details.event === 'Tornado Warning')).toBe(true);
+    // The recorded tornado warning ended at 05:15Z, long before NOW.
+    expect(body.events.some((e) => isAlert(e) && e.details.event === 'Tornado Warning')).toBe(
+      false,
+    );
     expect(body.events.some((e) => e.source === 'spc')).toBe(true);
     // Sorted by severity first.
     const sev = body.events.map((e) => e.severity);
     expect([...sev].sort((a, b) => b - a)).toEqual(sev);
+  });
+
+  it('shows warnings only while they are in effect', async () => {
+    const during = buildApp({
+      env,
+      fetch: upstream(),
+      now: () => Date.parse('2026-10-26T05:00:00Z'),
+      logger: false,
+    });
+    const body = liveEventsResponseSchema.parse(
+      (await (await during).inject('/api/events/live?window=week')).json(),
+    );
+    const tornado = body.events.find((e) => isAlert(e) && e.details.event === 'Tornado Warning');
+    expect(tornado?.title).toBe('Tornado Warning: Hudspeth, TX');
   });
 
   it('keeps serving the other sources when one agency is down', async () => {

@@ -1,23 +1,64 @@
 import type { Page } from '@playwright/test';
 import detail from './fixtures/detail-us6000u43g.json' with { type: 'json' };
 import events from './fixtures/events.json' with { type: 'json' };
+import fires from './fixtures/fires.json' with { type: 'json' };
+import geocode from './fixtures/geocode-tokyo.json' with { type: 'json' };
+import live from './fixtures/live.json' with { type: 'json' };
+import mesoscale from './fixtures/mesoscale.json' with { type: 'json' };
+import outlook from './fixtures/outlook.json' with { type: 'json' };
 import status from './fixtures/status.json' with { type: 'json' };
 
-export const fixtures = { events, detail, status };
+export const fixtures = { events, detail, live, fires, outlook, mesoscale, geocode, status };
 
-/** Serves the API from fixtures. Optionally blocks imagery so tests are fully offline. */
-export async function mockApi(page: Page, { offlineImagery = false } = {}) {
-  await page.route('**/api/events?**', (route) => route.fulfill({ json: events }));
-  await page.route('**/api/events/*', (route) => {
-    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
-    return id === detail.event.id
-      ? route.fulfill({ json: detail })
-      : route.fulfill({ status: 404, json: { error: 'Not found' } });
+/** The moment the fixtures were recorded. Tests pin the browser clock here so "expires in" and ages are stable. */
+export const RECORDED_AT = new Date(live.meta.fetchedAt);
+
+/** The strongest earthquake in the fixtures (the M7.0 on the Tibetan Plateau). */
+export const strongestQuake = [...events.events].sort((a, b) => (b.magnitude ?? 0) - (a.magnitude ?? 0))[0]!;
+
+const ROUTES: Record<string, unknown> = {
+  '/api/events': events,
+  '/api/events/live': live,
+  '/api/fires': fires,
+  '/api/outlooks/spc': outlook,
+  '/api/mesoscale': mesoscale,
+  '/api/status': status,
+};
+
+/**
+ * Serves the whole API from fixtures and pins the clock to the recording.
+ * `down` makes matching API paths answer 502. Optionally blocks imagery so tests are fully offline.
+ */
+export async function mockApi(page: Page, { offlineImagery = false, down = null as RegExp | null } = {}) {
+  await page.clock.setFixedTime(RECORDED_AT);
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (down?.test(path)) return route.fulfill({ status: 502, json: { error: 'Upstream is temporarily unavailable.' } });
+    if (path === '/api/geocode') return route.fulfill({ json: geocode });
+    if (path.startsWith('/api/events/') && path !== '/api/events/live') {
+      const id = decodeURIComponent(path.split('/').pop() ?? '');
+      return id === detail.event.id
+        ? route.fulfill({ json: detail })
+        : route.fulfill({ status: 404, json: { error: 'Not found' } });
+    }
+    const body = ROUTES[path];
+    return body ? route.fulfill({ json: body }) : route.fulfill({ status: 404, json: { error: 'Not found' } });
   });
-  await page.route('**/api/status', (route) => route.fulfill({ json: status }));
   if (offlineImagery) {
     await page.route(/gibs\.earthdata\.nasa\.gov|tiles\.maps\.eox\.at/, (route) => route.abort());
   }
+}
+
+/** The event panel: a side panel on desktop, the bottom sheet on mobile. */
+export const detailPanel = (page: Page) => page.locator('[aria-label="Event details"]');
+
+/** Opens the command palette, searches, and runs the first result. */
+export async function runCommand(page: Page, query: string) {
+  await page.keyboard.press('/');
+  const input = page.getByRole('combobox');
+  await input.fill(query);
+  await page.getByRole('option').first().waitFor();
+  await input.press('Enter');
 }
 
 /** Waits for the engine, then for the intro flight to settle (marker stops moving on screen). */

@@ -1,13 +1,1 @@
-{
- "sources": [
-  {
-   "id": "usgs",
-   "state": "ok",
-   "lastSuccessAt": "2026-10-26T20:00:00.000Z",
-   "lastErrorAt": null,
-   "lastError": null,
-   "latencyMs": 180
-  }
- ],
- "checkedAt": "2026-10-26T20:00:00.000Z"
-}
+{"sources":[{"id":"usgs","state":"ok","lastSuccessAt":"2026-10-26T21:30:00.000Z","lastErrorAt":null,"lastError":null,"latencyMs":0},{"id":"eonet","state":"ok","lastSuccessAt":"2026-10-26T21:30:00.000Z","lastErrorAt":null,"lastError":null,"latencyMs":0},{"id":"gdacs","state":"ok","lastSuccessAt":"2026-10-26T21:30:00.000Z","lastErrorAt":null,"lastError":null,"latencyMs":0},{"id":"firms","state":"ok","lastSuccessAt":"2026-10-26T21:30:00.000Z","lastErrorAt":null,"lastError":null,"latencyMs":0},{"id":"nhc","state":"ok","lastSuccessAt":"2026-10-26T21:30:00.000Z","lastErrorAt":null,"lastError":null,"latencyMs":0},{"id":"nws","state":"ok","lastSuccessAt":"2026-10-26T21:30:00.000Z","lastErrorAt":null,"lastError":null,"latencyMs":0},{"id":"spc","state":"ok","lastSuccessAt":"2026-10-26T21:30:00.000Z","lastErrorAt":null,"lastError":null,"latencyMs":0},{"id":"iem","state":"ok","lastSuccessAt":"2026-10-26T21:30:00.000Z","lastErrorAt":null,"lastError":null,"latencyMs":0}],"checkedAt":"2026-10-26T22:35:42.540Z"}

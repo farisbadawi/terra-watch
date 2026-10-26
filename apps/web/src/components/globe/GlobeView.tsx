@@ -4,6 +4,7 @@ import { GlobeEngine, type HoverInfo } from '../../globe/GlobeEngine';
 import { globeController } from '../../globe/controller';
 import { useAllEvents, useFires, useMesoscale, useSpcOutlook } from '../../data/queries';
 import { moduleForConcept } from '../../learn/registry';
+import { useVisibleEvents } from '../events/useVisibleEvents';
 import { usePrefersReducedMotion } from '../../lib/hooks';
 import { initialView } from '../../lib/region';
 import { useAppStore } from '../../state/store';
@@ -29,6 +30,7 @@ export function GlobeView() {
   const flyNonce = useAppStore((s) => s.flyNonce);
   const reducedMotion = usePrefersReducedMotion();
   const events = useAllEvents();
+  const visibleCount = useVisibleEvents().length;
   const layers = useAppStore((s) => s.layers);
   const mode = useAppStore((s) => s.mode);
   const fires = useFires(layers.groups.fires && layers.detections);
@@ -121,7 +123,7 @@ export function GlobeView() {
         className="absolute inset-0 outline-none"
         role="application"
         aria-roledescription="interactive globe"
-        aria-label={`Globe showing ${events.length} earthquakes. Use arrow keys to rotate, plus and minus to zoom. The event list has the same data.`}
+        aria-label={`Globe showing ${visibleCount} events. Use arrow keys to rotate, plus and minus to zoom. The event list has the same data.`}
         tabIndex={0}
         onKeyDown={(e) => {
           const engine = engineRef.current;

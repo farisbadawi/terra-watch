@@ -644,9 +644,10 @@ export class GlobeEngine {
 
   /**
    * Each layer keeps its own clusters apart from its own markers. This pass
-   * keeps clusters of different layers from stacking on one another: higher
-   * priority layers (drawn last, earthquakes first) hold still and the rest
-   * slide aside. A few dozen discs, so a pairwise check per frame is cheap.
+   * keeps cluster discs from stacking on one another on screen: higher
+   * priority layers (drawn last, earthquakes first) and earlier discs hold
+   * still and the rest slide aside. A few dozen discs, so a pairwise check
+   * per frame is cheap.
    */
   private separateClusters() {
     const placed: Array<{ x: number; y: number; r: number }> = [];
@@ -654,7 +655,6 @@ export class GlobeEngine {
     for (const group of order) {
       const layer = this.points.get(group);
       if (!layer) continue;
-      const start = placed.length;
       for (const c of layer.visibleClusters()) {
         const at = SceneTransforms.worldToWindowCoordinates(
           this.widget.scene,
@@ -667,8 +667,8 @@ export class GlobeEngine {
         let y = at.y + off.y;
         const r = c.size / 2;
         let moved = false;
-        for (let i = 0; i < start; i++) {
-          const o = placed[i]!;
+        // Supercluster keeps a layer's own clusters apart on the map, but near the limb perspective squeezes them together too.
+        for (const o of placed) {
           const need = r + o.r + 3;
           const dx = x - o.x;
           const dy = y - o.y;

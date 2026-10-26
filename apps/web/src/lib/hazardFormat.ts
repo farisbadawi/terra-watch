@@ -56,13 +56,20 @@ export function chipFor(e: HazardEvent): Chip {
     };
   }
   if (isAlert(e)) {
-    const short = e.details.event.startsWith('Tornado')
-      ? 'TOR'
-      : e.details.event.startsWith('Flash')
-        ? 'FFW'
-        : 'SVR';
+    // NWS product codes, so a warning never reads like a storm report.
+    const watch = e.details.alertType === 'watch';
+    const tornado = e.details.event.startsWith('Tornado');
+    const text = e.details.event.startsWith('Flash')
+      ? 'FFW'
+      : tornado
+        ? watch
+          ? 'TOA'
+          : 'TOR'
+        : watch
+          ? 'SVA'
+          : 'SVR';
     return {
-      text: e.details.alertType === 'watch' ? `${short}` : short,
+      text,
       severity: e.severity,
       label: e.details.event,
     };
@@ -80,7 +87,7 @@ export function chipFor(e: HazardEvent): Chip {
     return {
       text:
         d.reportType === 'tornado'
-          ? (d.rating ?? 'TOR')
+          ? (d.rating ?? 'RPT')
           : d.reportType === 'hail'
             ? 'HAIL'
             : 'WIND',

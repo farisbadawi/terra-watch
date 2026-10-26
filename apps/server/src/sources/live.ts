@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  isAlert,
   isCyclone,
   type AreaGeometry,
   type FiresResponse,
@@ -10,6 +11,7 @@ import {
   type MesoscaleResponse,
   type SourceId,
   type SpcOutlookResponse,
+  type AlertEvent,
 } from '@terra/shared';
 import { z } from 'zod';
 import type { CachePolicy, SwrCache } from '../lib/cache';
@@ -247,6 +249,9 @@ export function createLiveSources({ http, cache, health, now = Date.now, cacheDi
   }
 
   /* ------------------------------------------------------------ Merge */
+  const inEffect = (e: AlertEvent, at: number) =>
+    Date.parse(e.details.ends ?? e.details.expires) > at;
+
   async function live(window: LiveWindow): Promise<LiveEventsResponse> {
     const [nhcR, eonetR, nwsR, reportsR] = await Promise.allSettled([
       nhc(),
@@ -280,7 +285,11 @@ export function createLiveSources({ http, cache, health, now = Date.now, cacheDi
       ...nhcEvents,
       ...gdacsEvents,
       ...keptEonet,
-      ...(nwsR.status === 'fulfilled' ? nwsR.value.value : []),
+      // Checked at request time, not when cached: a stale copy served while NWS is down must never
+      // show a warning that has already ended.
+      ...(nwsR.status === 'fulfilled'
+        ? nwsR.value.value.filter((e) => !isAlert(e) || inEffect(e, now()))
+        : []),
       ...(reportsR.status === 'fulfilled' ? reportsR.value.value : []),
     ].sort((a, b) => b.severity - a.severity || b.startTime.localeCompare(a.startTime));
 

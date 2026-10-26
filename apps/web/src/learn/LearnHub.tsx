@@ -5,7 +5,7 @@ import { useAppStore } from '../state/store';
 import { HazardGlyph } from '../components/ui/HazardGlyph';
 import { IconButton } from '../components/ui/IconButton';
 import { LearnDialog } from './LearnDialog';
-import { hazardLabel } from './meta';
+import { hazardLabel, LEARN_SECTIONS, learnSection } from './meta';
 import { useLearnProgress } from './progress';
 import { LEARN_MODULES } from './registry';
 import type { LearnModuleDef } from './types';
@@ -17,11 +17,9 @@ export function LearnHub() {
   const openLearn = useAppStore((s) => s.openLearn);
   const progress = useLearnProgress();
 
-  const groups = new Map<string, LearnModuleDef[]>();
-  for (const m of LEARN_MODULES) {
-    const key = hazardLabel(m).label;
-    groups.set(key, [...(groups.get(key) ?? []), m]);
-  }
+  const groups = new Map<string, LearnModuleDef[]>(LEARN_SECTIONS.map((sec) => [sec.label, []]));
+  for (const m of LEARN_MODULES) groups.get(learnSection(m))?.push(m);
+  for (const [key, list] of groups) if (list.length === 0) groups.delete(key);
   const visited = LEARN_MODULES.filter((m) => progress.visited.includes(m.id)).length;
 
   return (
