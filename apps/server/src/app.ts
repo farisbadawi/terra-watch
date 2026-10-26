@@ -6,7 +6,9 @@ import { SwrCache } from './lib/cache';
 import { SourceHealthRegistry } from './lib/health';
 import { createHttpClient, type FetchLike } from './lib/http';
 import { registerEventRoutes } from './routes/events';
+import { registerLiveRoutes } from './routes/live';
 import { registerStatusRoutes } from './routes/status';
+import { createLiveSources } from './sources/live';
 import { createUsgsSource } from './sources/usgs/source';
 
 export interface AppOptions {
@@ -29,12 +31,28 @@ export async function buildApp({ env, fetch, now = Date.now, logger }: AppOption
   await app.register(compress, { global: true, threshold: 1024 });
 
   const http = createHttpClient({ userAgent: env.DATA_USER_AGENT, ...(fetch ? { fetch } : {}) });
-  const cache = new SwrCache(256, now);
+  const cache = new SwrCache(512, now);
   const health = new SourceHealthRegistry(now);
   const usgs = createUsgsSource({ http, cache, health, now });
+  const live = createLiveSources({
+    http,
+    cache,
+    health,
+    now,
+    ...(env.CACHE_DIR ? { cacheDir: env.CACHE_DIR } : {}),
+  });
 
   registerEventRoutes(app, { usgs });
+  registerLiveRoutes(app, { live });
   registerStatusRoutes(app, { health });
 
+  app.decorate('warm', () => live.warm());
   return app;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Fills upstream caches in the background after startup. */
+    warm: () => Promise<void>;
+  }
 }

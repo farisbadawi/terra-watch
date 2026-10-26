@@ -8,7 +8,20 @@
  * non-commercial (see docs/DATA_SOURCES.md, "Commercial use policy").
  */
 
-export const SOURCE_IDS = ['usgs', 'nasa-gibs', 'eox', 'cesium'] as const;
+export const SOURCE_IDS = [
+  'usgs',
+  'eonet',
+  'gdacs',
+  'firms',
+  'nhc',
+  'nws',
+  'spc',
+  'iem',
+  'geonames',
+  'nasa-gibs',
+  'eox',
+  'cesium',
+] as const;
 export type SourceId = (typeof SOURCE_IDS)[number];
 
 export interface SourceInfo {
@@ -41,6 +54,98 @@ export const SOURCES: Record<SourceId, SourceInfo> = {
     license: 'Public domain (U.S. Government work)',
     commercialUse: 'allowed',
     commercialNote: 'Do not use USGS logos or imply endorsement.',
+  },
+  eonet: {
+    id: 'eonet',
+    name: 'NASA Earth Observatory Natural Event Tracker (EONET)',
+    shortName: 'NASA EONET',
+    kind: 'data',
+    homepage: 'https://eonet.gsfc.nasa.gov/',
+    attribution: 'Natural events: NASA EONET.',
+    license: 'NASA open data',
+    commercialUse: 'allowed',
+    commercialNote:
+      'Throttled to about 60 requests per window, so it is always cached by the gateway.',
+  },
+  gdacs: {
+    id: 'gdacs',
+    name: 'Global Disaster Alert and Coordination System (GDACS)',
+    shortName: 'GDACS',
+    kind: 'data',
+    homepage: 'https://www.gdacs.org/',
+    attribution:
+      'Disaster alerts: GDACS (gdacs.org), a cooperation of the United Nations and the European Commission. Alerts are automatic and not reviewed.',
+    license: 'GDACS terms of use (no named license; the RSS feed declares public domain)',
+    commercialUse: 'conditions',
+    commercialNote:
+      'GDACS alerts must not be presented as a substitute for official alerts from national authorities.',
+  },
+  firms: {
+    id: 'firms',
+    name: 'NASA Fire Information for Resource Management System (FIRMS)',
+    shortName: 'NASA FIRMS',
+    kind: 'data',
+    homepage: 'https://firms.modaps.eosdis.nasa.gov/',
+    attribution:
+      "We acknowledge the use of data and imagery from NASA's Fire Information for Resource Management System (FIRMS), part of NASA's Earth Science Data and Information System (ESDIS).",
+    license: 'NASA open data',
+    commercialUse: 'allowed',
+  },
+  nhc: {
+    id: 'nhc',
+    name: 'NOAA National Hurricane Center',
+    shortName: 'NHC',
+    kind: 'data',
+    homepage: 'https://www.nhc.noaa.gov/',
+    attribution: 'Tropical cyclone data: NOAA National Hurricane Center.',
+    license: 'Public domain (U.S. Government work)',
+    commercialUse: 'allowed',
+  },
+  nws: {
+    id: 'nws',
+    name: 'NOAA National Weather Service',
+    shortName: 'NWS',
+    kind: 'data',
+    homepage: 'https://www.weather.gov/documentation/services-web-api',
+    attribution: 'Alerts: NOAA National Weather Service.',
+    license: 'Open data, free to use for any purpose',
+    commercialUse: 'allowed',
+    commercialNote:
+      'Requests must carry an identifying User-Agent; add a contact before a public launch.',
+  },
+  spc: {
+    id: 'spc',
+    name: 'NOAA Storm Prediction Center',
+    shortName: 'SPC',
+    kind: 'data',
+    homepage: 'https://www.spc.noaa.gov/',
+    attribution:
+      'Convective outlooks and storm reports: NOAA Storm Prediction Center. Storm reports are preliminary.',
+    license: 'Public domain (U.S. Government work)',
+    commercialUse: 'allowed',
+  },
+  iem: {
+    id: 'iem',
+    name: 'Iowa Environmental Mesonet (Iowa State University)',
+    shortName: 'IEM',
+    kind: 'data',
+    homepage: 'https://mesonet.agron.iastate.edu/',
+    attribution:
+      'SPC mesoscale discussion polygons via the Iowa Environmental Mesonet, Iowa State University.',
+    license: 'Free for most any legal purpose',
+    commercialUse: 'conditions',
+    commercialNote:
+      'A university service with finite capacity: always cached by the gateway, never called from browsers.',
+  },
+  geonames: {
+    id: 'geonames',
+    name: 'GeoNames',
+    shortName: 'GeoNames',
+    kind: 'software',
+    homepage: 'https://www.geonames.org/',
+    attribution: 'Place names: GeoNames (geonames.org), CC BY 4.0.',
+    license: 'CC BY 4.0',
+    commercialUse: 'allowed',
   },
   'nasa-gibs': {
     id: 'nasa-gibs',

@@ -56,3 +56,93 @@ export function earthquakeSeverity({
   if (alert === 'green' && depthKm != null && depthKm > 300 && severity > 3) severity = 3;
   return severity;
 }
+
+/** GDACS alert levels: green is local impact, orange is moderate, red is severe and likely needs international help. */
+export function gdacsSeverity(level: 'green' | 'orange' | 'red' | null): Severity {
+  return level === 'red' ? 4 : level === 'orange' ? 3 : level === 'green' ? 1 : 0;
+}
+
+/**
+ * Saffir-Simpson category from 1 minute sustained wind in knots (NHC):
+ * 1: 64 to 82, 2: 83 to 95, 3: 96 to 112, 4: 113 to 136, 5: 137 and above.
+ * Returns 0 for tropical storms and depressions.
+ */
+export function saffirSimpsonCategory(windKt: number | null): 0 | 1 | 2 | 3 | 4 | 5 {
+  if (windKt == null || windKt < 64) return 0;
+  if (windKt < 83) return 1;
+  if (windKt < 96) return 2;
+  if (windKt < 113) return 3;
+  if (windKt < 137) return 4;
+  return 5;
+}
+
+/**
+ * Tropical cyclones: depression Low, tropical storm Moderate, category 1 and 2
+ * High, major hurricane (category 3+) Extreme. A GDACS alert can raise it.
+ */
+export function cycloneSeverity(
+  windKt: number | null,
+  gdacs: 'green' | 'orange' | 'red' | null = null,
+): Severity {
+  const category = saffirSimpsonCategory(windKt);
+  const byWind: Severity = category >= 3 ? 4 : category >= 1 ? 3 : (windKt ?? 0) >= 34 ? 2 : 1;
+  return Math.max(byWind, gdacs ? gdacsSeverity(gdacs) : 0) as Severity;
+}
+
+export interface AlertSeverityInput {
+  event: string;
+  damageThreat: 'considerable' | 'destructive' | 'catastrophic' | null;
+  pds: boolean;
+  emergency: boolean;
+}
+
+/**
+ * NWS watches and warnings. Warnings outrank watches; impact tags raise the level.
+ *   Tornado Warning: High, Extreme when tagged considerable (PDS) or catastrophic (emergency).
+ *   Severe Thunderstorm Warning: Moderate, High when considerable or destructive.
+ *   Flash Flood Warning: Moderate, High when considerable, Extreme for a Flash Flood Emergency.
+ *   Tornado Watch: Moderate (High for a PDS watch). Severe Thunderstorm Watch: Low (Moderate if PDS).
+ */
+export function alertSeverity({
+  event,
+  damageThreat,
+  pds,
+  emergency,
+}: AlertSeverityInput): Severity {
+  const e = event.toLowerCase();
+  if (emergency) return 4;
+  if (e === 'tornado warning') return damageThreat || pds ? 4 : 3;
+  if (e === 'severe thunderstorm warning') return damageThreat ? 3 : 2;
+  if (e === 'flash flood warning') return damageThreat === 'considerable' ? 3 : 2;
+  if (e === 'tornado watch') return pds ? 3 : 2;
+  if (e === 'severe thunderstorm watch') return pds ? 2 : 1;
+  return 1;
+}
+
+/**
+ * SPC storm reports. A tornado report is High (Extreme once rated EF3 or more);
+ * hail and wind are Low unless they reach SPC's "significant" thresholds
+ * (hail 2 inches or more, wind 75 mph or more), which are Moderate.
+ */
+export function stormReportSeverity(report: {
+  reportType: 'tornado' | 'wind' | 'hail';
+  rating: string | null;
+  hailIn: number | null;
+  windMph: number | null;
+}): Severity {
+  if (report.reportType === 'tornado') {
+    const ef = Number(/(\d)/.exec(report.rating ?? '')?.[1] ?? -1);
+    return ef >= 3 ? 4 : 3;
+  }
+  if (report.reportType === 'hail') return (report.hailIn ?? 0) >= 2 ? 2 : 1;
+  return (report.windMph ?? 0) >= 75 ? 2 : 1;
+}
+
+/** Wildfire size in acres (EONET reports acres for some fires). */
+export function wildfireSeverity(acres: number | null): Severity {
+  if (acres == null) return 1;
+  if (acres >= 100_000) return 4;
+  if (acres >= 10_000) return 3;
+  if (acres >= 1_000) return 2;
+  return 1;
+}

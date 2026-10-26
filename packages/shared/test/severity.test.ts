@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { clampSeverity, earthquakeSeverity } from '../src/severity';
+import {
+  alertSeverity,
+  clampSeverity,
+  cycloneSeverity,
+  earthquakeSeverity,
+  gdacsSeverity,
+  saffirSimpsonCategory,
+  stormReportSeverity,
+  wildfireSeverity,
+} from '../src/severity';
 
 const quake = (
   magnitude: number | null,
@@ -53,5 +62,100 @@ describe('clampSeverity', () => {
     expect(clampSeverity(2.4)).toBe(2);
     expect(clampSeverity(2.6)).toBe(3);
     expect(clampSeverity(11)).toBe(4);
+  });
+});
+
+describe('saffirSimpsonCategory (NHC knots)', () => {
+  it.each([
+    [null, 0],
+    [55, 0],
+    [63, 0],
+    [64, 1],
+    [82, 1],
+    [83, 2],
+    [96, 3],
+    [113, 4],
+    [136, 4],
+    [137, 5],
+    [160, 5],
+  ] as const)('%s kt is category %s', (kt, cat) => {
+    expect(saffirSimpsonCategory(kt)).toBe(cat);
+  });
+});
+
+describe('cycloneSeverity', () => {
+  it('scales from depression to major hurricane', () => {
+    expect(cycloneSeverity(30)).toBe(1);
+    expect(cycloneSeverity(55)).toBe(2);
+    expect(cycloneSeverity(85)).toBe(3);
+    expect(cycloneSeverity(115)).toBe(4);
+  });
+  it('lets a red GDACS alert raise a weaker storm', () => {
+    expect(cycloneSeverity(55, 'red')).toBe(4);
+    expect(cycloneSeverity(115, 'green')).toBe(4);
+  });
+});
+
+describe('gdacsSeverity', () => {
+  it('maps the three alert colors', () => {
+    expect(gdacsSeverity('green')).toBe(1);
+    expect(gdacsSeverity('orange')).toBe(3);
+    expect(gdacsSeverity('red')).toBe(4);
+    expect(gdacsSeverity(null)).toBe(0);
+  });
+});
+
+describe('alertSeverity (NWS)', () => {
+  const base = { damageThreat: null, pds: false, emergency: false } as const;
+  it('ranks warnings above watches', () => {
+    expect(alertSeverity({ ...base, event: 'Tornado Warning' })).toBe(3);
+    expect(alertSeverity({ ...base, event: 'Tornado Watch' })).toBe(2);
+    expect(alertSeverity({ ...base, event: 'Severe Thunderstorm Warning' })).toBe(2);
+    expect(alertSeverity({ ...base, event: 'Severe Thunderstorm Watch' })).toBe(1);
+  });
+  it('raises tagged and emergency warnings', () => {
+    expect(
+      alertSeverity({ ...base, event: 'Tornado Warning', damageThreat: 'considerable', pds: true }),
+    ).toBe(4);
+    expect(
+      alertSeverity({
+        ...base,
+        event: 'Tornado Warning',
+        damageThreat: 'catastrophic',
+        emergency: true,
+      }),
+    ).toBe(4);
+    expect(
+      alertSeverity({ ...base, event: 'Severe Thunderstorm Warning', damageThreat: 'destructive' }),
+    ).toBe(3);
+    expect(alertSeverity({ ...base, event: 'Flash Flood Warning', emergency: true })).toBe(4);
+    expect(alertSeverity({ ...base, event: 'Tornado Watch', pds: true })).toBe(3);
+  });
+});
+
+describe('stormReportSeverity (SPC)', () => {
+  const r = (
+    reportType: 'tornado' | 'wind' | 'hail',
+    extra: Partial<{ rating: string; hailIn: number; windMph: number }> = {},
+  ) => stormReportSeverity({ reportType, rating: null, hailIn: null, windMph: null, ...extra });
+  it('treats tornado reports as High and strong ones as Extreme', () => {
+    expect(r('tornado')).toBe(3);
+    expect(r('tornado', { rating: 'EF3' })).toBe(4);
+    expect(r('tornado', { rating: 'UNK' })).toBe(3);
+  });
+  it('uses the significant severe thresholds for hail and wind', () => {
+    expect(r('hail', { hailIn: 1.75 })).toBe(1);
+    expect(r('hail', { hailIn: 2 })).toBe(2);
+    expect(r('wind', { windMph: 60 })).toBe(1);
+    expect(r('wind', { windMph: 75 })).toBe(2);
+  });
+});
+
+describe('wildfireSeverity', () => {
+  it('scales by burned area', () => {
+    expect(wildfireSeverity(null)).toBe(1);
+    expect(wildfireSeverity(2_500)).toBe(2);
+    expect(wildfireSeverity(40_000)).toBe(3);
+    expect(wildfireSeverity(250_000)).toBe(4);
   });
 });

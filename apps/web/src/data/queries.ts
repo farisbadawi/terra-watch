@@ -1,4 +1,4 @@
-import type { EarthquakeEvent } from '@terra/shared';
+import { isEarthquake, type EarthquakeEvent } from '@terra/shared';
 import { keepPreviousData, QueryClient, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useAppStore } from '../state/store';
@@ -31,7 +31,7 @@ export function useEarthquakes() {
 export function useEarthquakeList(): EarthquakeEvent[] {
   const { data } = useEarthquakes();
   return useMemo(
-    () => (data?.events ?? []).filter((e): e is EarthquakeEvent => e.hazardType === 'earthquake'),
+    () => (data?.events ?? []).filter(isEarthquake),
     [data],
   );
 }
@@ -45,7 +45,7 @@ export function useSelectedEvent(): EarthquakeEvent | null {
     const fromList = events.find((e) => e.id === id);
     if (fromList) return fromList;
     const fromDetail = detail.data?.event;
-    return fromDetail?.hazardType === 'earthquake' ? fromDetail : null;
+    return fromDetail && isEarthquake(fromDetail) ? fromDetail : null;
   }, [id, events, detail.data]);
 }
 

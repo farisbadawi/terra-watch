@@ -9,7 +9,7 @@ import { loadEnv } from '../src/env';
 import detailFixture from '../src/sources/usgs/fixtures/detail-us6000u43g.json';
 import feedFixture from '../src/sources/usgs/fixtures/feed-sample.json';
 
-const env = loadEnv({ LOG_LEVEL: 'silent' });
+const env = loadEnv({ LOG_LEVEL: 'silent', CACHE_DIR: '' });
 
 function fakeUpstream() {
   const calls: string[] = [];
@@ -105,6 +105,16 @@ describe('GET /api/status', () => {
   it('starts every data source as unknown', async () => {
     const { app } = await setup();
     const status = statusResponseSchema.parse((await app.inject('/api/status')).json());
-    expect(status.sources.map((s) => [s.id, s.state])).toEqual([['usgs', 'unknown']]);
+    expect(status.sources.map((s) => s.id)).toEqual([
+      'usgs',
+      'eonet',
+      'gdacs',
+      'firms',
+      'nhc',
+      'nws',
+      'spc',
+      'iem',
+    ]);
+    expect(status.sources.every((s) => s.state === 'unknown')).toBe(true);
   });
 });

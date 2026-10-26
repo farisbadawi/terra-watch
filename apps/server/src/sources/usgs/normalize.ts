@@ -56,6 +56,7 @@ export function normalizeFeature(feature: UsgsFeature): EarthquakeEvent {
     magnitudeUnit: p.magType ?? 'M',
     sourceUrl: p.url,
     details: {
+      kind: 'earthquake',
       depthKm,
       place,
       magType: p.magType,
