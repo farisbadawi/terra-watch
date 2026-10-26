@@ -5,7 +5,7 @@ Every token lives in one file, [`apps/web/src/design/tokens.css`](../apps/web/sr
 ## Principles
 
 1. **The globe is the hero.** Chrome floats on frosted glass with restrained blur, hairline borders, and soft layered shadows. Panels never cover more than they must, and camera flights frame events in the space they leave open.
-2. **Numbers never jitter.** Data readouts use Geist Mono with tabular figures and slashed zeros. Secondary metadata uses Geist with tabular figures.
+2. **Numbers never jitter.** Every readout uses tabular figures, so values that update in place hold their width. There is no monospace in the interface: data is set in the same humane sans as everything else.
 3. **Color is never the only signal.** Hazards have glyph shapes, severity is a five step meter plus a label, status always has an icon plus a label.
 4. **Motion explains, then gets out of the way.** Springs for surfaces, expo out for entrances, nothing that loops except live data cues. `prefers-reduced-motion` turns animation into static states.
 
@@ -31,15 +31,15 @@ The accent is green because every other hue family is taken by hazard colors; it
 
 ### Hazard signature colors
 
-| Hazard                | Globe (both themes) | UI, light theme | Glyph       |
-| --------------------- | ------------------- | --------------- | ----------- |
-| Earthquake            | `#fdb42d`           | `#c98500`       | ring        |
-| Wildfire              | `#e8661a`           | `#c4500f`       | diamond     |
-| Volcano               | `#fe54aa`           | `#d4247f`       | triangle    |
-| Tornado, severe storm | `#b463fa`           | `#8a3fe0`       | bolt        |
-| Tropical cyclone      | `#3bf0fc`           | `#0b98a8`       | spiral      |
-| Flood, tsunami        | `#5bb1fe`           | `#1f78d1`       | drop, wave  |
-| Other                 | `#c2cbda`           | `#6b7a93`       | square, dot |
+| Hazard                | Globe (both themes) | UI, light theme | Glyph        |
+| --------------------- | ------------------- | --------------- | ------------ |
+| Earthquake            | `#fdb42d`           | `#c98500`       | ring         |
+| Wildfire              | `#e8661a`           | `#c4500f`       | diamond      |
+| Volcano               | `#fe54aa`           | `#d4247f`       | triangle     |
+| Tornado, severe storm | `#b463fa`           | `#8a3fe0`       | funnel, bolt |
+| Tropical cyclone      | `#3bf0fc`           | `#0b98a8`       | spiral       |
+| Flood, tsunami        | `#5bb1fe`           | `#1f78d1`       | drop, wave   |
+| Other                 | `#c2cbda`           | `#6b7a93`       | square, dot  |
 
 Validated with the dataviz palette checker for map use, where any two markers can be neighbors (`--pairs all`): worst colorblind separation (deuteranopia, Machado 2009) Delta E 9.1 against a target of 8, worst normal vision Delta E 17.3 against a floor of 15, all above 4.5:1 on the dark globe. The lightness sits above the usual chart band on purpose, because these are emissive markers over imagery, not flat fills.
 
@@ -53,7 +53,7 @@ ok `#2fcf6d`, warn `#fab219`, serious `#ec835a`, critical `#e5484d` (darker step
 
 ## Typography
 
-Geist Variable for the interface and Geist Mono Variable for data, both self hosted through Fontsource (no third party font requests).
+Inter Variable with optical sizing (the `opsz` axis), self hosted through Fontsource, so there are no third party font requests. Optical sizing tightens large readouts and opens up small labels automatically. Stylistic sets `cv11` (single storey a) and `ss03` (rounded quotes) soften it. Numbers use `tabular-nums` (the `.num` utility).
 
 | Token       | Size / line | Use                         |
 | ----------- | ----------- | --------------------------- |
@@ -90,14 +90,22 @@ List rows stagger in (28 ms apart, first 14 rows only, once per data set). Numbe
 
 ## Globe visual language
 
-| Mark                              | Meaning                                                            |
-| --------------------------------- | ------------------------------------------------------------------ |
-| Core and halo                     | An earthquake. Size scales with magnitude (3.5 to 18 px core)      |
-| Breathing halo and one ring pulse | Happened in the last hour                                          |
-| Three slow ripples                | High or Extreme severity (M6 and above, or PAGER yellow and above) |
-| Opacity                           | Fades with age, from 100% at a day old to about 40% at thirty days |
-| Glass disc with a number          | A cluster of minor, older quakes. Click to zoom in                 |
-| Aurora reticle                    | The selected event                                                 |
+| Mark                              | Meaning                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| Glyph, core, and halo             | An event, in its hazard's color and shape. Quakes scale with magnitude         |
+| Breathing halo and one ring pulse | Happened in the last hour, or still happening (cyclones, warnings)             |
+| Three slow ripples                | High or Extreme severity                                                       |
+| Opacity                           | Fades with age, from 100% at a day old to about 40% at thirty days             |
+| Glass disc with a number          | A cluster of minor, older events of one hazard. Click to zoom in               |
+| Spinning spiral                   | A tropical cyclone, turning the way it really does in its hemisphere           |
+| Solid glowing outline             | A warning. Tornado warnings pulse; emergencies are magenta and pulse faster    |
+| Dashed outline                    | A watch, or a cyclone's forecast cone                                          |
+| Solid and dashed line, letters    | A cyclone's past and forecast track, with its stage (D, S, H, M) at each point |
+| Ember glows                       | Satellite fire detections, from deep red to white hot by radiative power       |
+| SPC colors, black hatching        | The Day 1 outlook in SPC's own colors, with hatching for higher end potential  |
+| Aurora reticle                    | The selected event                                                             |
+
+In Meteorologist mode, warnings, watches, and storm reports switch to the conventions forecasters already read: NWS red tornado warnings, yellow tornado watches, orange severe thunderstorm warnings, green flash flood warnings, and SPC's red, blue, and green for tornado, wind, and hail reports. Shapes still differ, so color is never alone.
 
 ## Components
 

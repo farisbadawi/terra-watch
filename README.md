@@ -6,21 +6,25 @@ A live 3D globe of natural hazards and the history behind them, built for two au
 
 ![Terra Watch, Explorer mode](docs/images/desktop-explorer.jpg)
 
-| Event detail (Explorer)                                     | Event detail (Meteorologist)                                          |
-| ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| ![Explorer detail](docs/images/desktop-detail-explorer.jpg) | ![Meteorologist detail](docs/images/desktop-detail-meteorologist.jpg) |
+| Meteorologist mode with the SPC outlook                      | A tornado warning                                           |
+| ------------------------------------------------------------ | ----------------------------------------------------------- |
+| ![Meteorologist mode](docs/images/desktop-meteorologist.jpg) | ![Tornado warning](docs/images/desktop-tornado-warning.jpg) |
 
-| Light theme                                   | Mobile                                          |                                                          |
-| --------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------- |
-| ![Light theme](docs/images/desktop-light.jpg) | ![Mobile list](docs/images/mobile-explorer.jpg) | ![Mobile detail](docs/images/mobile-detail-explorer.jpg) |
+| Learn: hurricane categories and surge          | Command palette                                     |
+| ---------------------------------------------- | --------------------------------------------------- |
+| ![Learn module](docs/images/desktop-learn.jpg) | ![Command palette](docs/images/desktop-palette.jpg) |
+
+| Light theme                                   | Mobile                                          |                                                   |
+| --------------------------------------------- | ----------------------------------------------- | ------------------------------------------------- |
+| ![Light theme](docs/images/desktop-light.jpg) | ![Mobile list](docs/images/mobile-explorer.jpg) | ![Mobile cyclone](docs/images/mobile-cyclone.jpg) |
 
 ## Status
 
 | Phase | Scope                                                                                                           | State    |
 | ----- | --------------------------------------------------------------------------------------------------------------- | -------- |
 | 1     | Design system, globe with day and night, cinematic intro, backend gateway, shared schema, live USGS earthquakes | **Done** |
-| 2     | EONET, GDACS, FIRMS, NHC, NWS warnings, SPC reports and outlooks, layer toggles, command palette                | Next     |
-| 3     | PostGIS history, timeline scrubber, histogram, Tornado Alley animation, story mode                              | Planned  |
+| 2     | EONET, GDACS, FIRMS, NHC, NWS warnings, SPC reports and outlooks, layer toggles, command palette, Learn         | **Done** |
+| 3     | PostGIS history, timeline scrubber, histogram, Tornado Alley animation, story mode                              | Next     |
 | 4     | Meteorologist layers: satellite, radar, wind, isobars, HRRR parameters, soundings, hurricane and seismic tools  | Planned  |
 | 5     | Region insights, saved locations, alerts, export                                                                | Planned  |
 | 6     | Experimental anomaly detector                                                                                   | Stretch  |
@@ -36,13 +40,23 @@ A live 3D globe of natural hazards and the history behind them, built for two au
 - Per source health with graceful fallback: if USGS fails, the last good data stays on screen and is marked as cached.
 - Dark and light themes, keyboard shortcuts, screen reader labels, reduced motion support, a mobile bottom sheet, and adaptive render resolution to hold 60 fps.
 
+### What Phase 2 adds
+
+- Every hazard on one globe, from seven agencies: wildfires, volcanoes, floods, and storms from NASA EONET and GDACS; tropical cyclones from NOAA NHC (with GDACS for the basins NHC does not cover) drawn with their past track, forecast track, stage letters, and cone; NWS tornado, severe thunderstorm, and flash flood warnings and watches as polygons (zone outlines are resolved when an alert has none); SPC storm reports; NASA FIRMS satellite fire detections; and the SPC Day 1 outlook with CIG hatching and active mesoscale discussions.
+- Duplicates across agencies are merged (the same storm from NHC, GDACS, and EONET appears once), and warnings disappear the moment they end, even when cached data is being served during an outage.
+- Explorer mode: a "What's happening now" digest, six hazard toggles with live counts, and a detail card for every kind of event in plain language (countdowns for warnings, what the NWS says to do, wind in km/h and mph, the cone explained).
+- Meteorologist mode: compact toggles, layer switches (warnings, watches, reports, FIRMS, outlook, MDs), NWS and SPC color conventions, UTC times, VTEC, advisory tables, and storm motion.
+- A banner while tornado warnings are in effect, which steps through them; emergencies always show, whatever the toggles say.
+- A command palette (`Cmd K` or `/`) that searches places (GeoNames, offline), live events, layers, lessons, and actions.
+- **Learn**: interactive explainers that open from anything they explain. Tap an EF rating, a hurricane category, a hail size, or a warning tag to open its lesson focused on that value. Eight so far: the EF scale, how a supercell makes a tornado, reading an SPC outlook, watch vs warning, hail sizes, hurricane categories and storm surge, how wildfire spreads, and why floodwater is deadly. Every number in them comes from an agency or a cited study.
+
 ## Quick start
 
 Requirements: Node 22 or 24 (LTS recommended, see `.nvmrc`), npm 10 or newer, and a browser with WebGL 2.
 
 ```bash
 npm ci
-cp .env.example .env    # optional for Phase 1, every value has a default
+cp .env.example .env    # optional, every value has a default
 npm run dev             # API on :8787, web on :5173
 ```
 
@@ -64,32 +78,39 @@ First time Playwright setup: `npx playwright install chromium`.
 
 Secrets live in `.env` at the repository root, which is git ignored. `.env.example` documents every variable.
 
-| Variable                | Used by | Default                              | Notes                                                                                                        |
-| ----------------------- | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `PORT`, `HOST`          | server  | `8787`, `127.0.0.1`                  |                                                                                                              |
-| `CORS_ORIGINS`          | server  | the Vite dev origins                 | Comma separated                                                                                              |
-| `LOG_LEVEL`             | server  | `info`                               | `debug` also logs every request                                                                              |
-| `DATA_USER_AGENT`       | server  | `TerraWatch/0.1 (local development)` | Phase 2: the NWS API requires a contact, for example `TerraWatch/0.1 (contact: you@example.com)`             |
-| `FIRMS_MAP_KEY`         | server  | empty                                | Phase 2: free NASA FIRMS key                                                                                 |
-| `VITE_CESIUM_ION_TOKEN` | web     | empty                                | Optional ion terrain and Bing imagery. The free tier is non-commercial, so leave it empty for commercial use |
-| `VITE_API_BASE`         | web     | `/api`                               | Point the web app at a separately hosted API                                                                 |
+| Variable                | Used by | Default                            | Notes                                                                                                        |
+| ----------------------- | ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `PORT`, `HOST`          | server  | `8787`, `127.0.0.1`                |                                                                                                              |
+| `CORS_ORIGINS`          | server  | the Vite dev origins               | Comma separated                                                                                              |
+| `LOG_LEVEL`             | server  | `info`                             | `debug` also logs every request                                                                              |
+| `DATA_USER_AGENT`       | server  | `TerraWatch/0.1 (+repository URL)` | The NWS API requires a User-Agent. Add a contact email before a public launch                                |
+| `FIRMS_MAP_KEY`         | server  | empty                              | Optional. Fires use the keyless global FIRMS files; a free key only adds regional and archive queries        |
+| `CACHE_DIR`             | server  | `apps/server/.cache`               | NWS zone outlines are cached here between restarts. Empty disables the disk cache                            |
+| `VITE_CESIUM_ION_TOKEN` | web     | empty                              | Optional ion terrain and Bing imagery. The free tier is non-commercial, so leave it empty for commercial use |
+| `VITE_API_BASE`         | web     | `/api`                             | Point the web app at a separately hosted API                                                                 |
 
-Everything in Phase 1 works with no keys and no accounts, at no cost.
+Everything works with no keys and no accounts, at no cost.
 
 ## Data sources
 
-Phase 1 uses:
-
-| Source                                        | Used for                          | Key | License                                                                                                          |
-| --------------------------------------------- | --------------------------------- | --- | ---------------------------------------------------------------------------------------------------------------- |
-| USGS Earthquake Hazards Program GeoJSON feeds | Live earthquakes and event detail | No  | Public domain                                                                                                    |
-| NASA GIBS (Blue Marble, VIIRS Black Marble)   | Base imagery and city lights      | No  | NASA open data                                                                                                   |
-| EOxCloudless 2016 (Sentinel-2) by EOX         | High resolution imagery           | No  | CC BY 4.0. Commercial apps may use the free endpoint under fair use with no SLA; later years need a paid license |
-| CesiumJS                                      | Globe rendering                   | No  | Apache 2.0                                                                                                       |
+| Source                                        | Used for                                                 | Key | License                                                                                                          |
+| --------------------------------------------- | -------------------------------------------------------- | --- | ---------------------------------------------------------------------------------------------------------------- |
+| USGS Earthquake Hazards Program GeoJSON feeds | Live earthquakes and event detail                        | No  | Public domain                                                                                                    |
+| NASA EONET v3                                 | Wildfires, volcanoes, floods, ice                        | No  | NASA open data                                                                                                   |
+| GDACS                                         | Cyclones outside NHC basins, fires, floods, alert levels | No  | GDACS terms (attribution; automatic estimates, not reviewed)                                                     |
+| NOAA NHC                                      | Tropical cyclones, tracks, cones                         | No  | Public domain                                                                                                    |
+| NOAA NWS API                                  | Warnings and watches                                     | No  | Open data (User-Agent required)                                                                                  |
+| NOAA SPC                                      | Storm reports, Day 1 outlook                             | No  | Public domain                                                                                                    |
+| Iowa Environmental Mesonet                    | Active SPC mesoscale discussions                         | No  | Free for most any legal purpose                                                                                  |
+| NASA FIRMS (VIIRS)                            | Satellite fire detections                                | No  | NASA open data                                                                                                   |
+| GeoNames                                      | Place search (offline index)                             | No  | CC BY 4.0                                                                                                        |
+| NASA GIBS (Blue Marble, VIIRS Black Marble)   | Base imagery and city lights                             | No  | NASA open data                                                                                                   |
+| EOxCloudless 2016 (Sentinel-2) by EOX         | High resolution imagery                                  | No  | CC BY 4.0. Commercial apps may use the free endpoint under fair use with no SLA; later years need a paid license |
+| CesiumJS                                      | Globe rendering                                          | No  | Apache 2.0                                                                                                       |
 
 Terra Watch is built to be usable commercially: only sources that allow commercial use are registered, and a unit test enforces it. The policy and the replacements for non-commercial sources are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md#commercial-use-policy-decided-2026-10-26).
 
-Every source planned for later phases was verified live on 2026-10-26: endpoints, keys, rate limits, CORS, and license terms. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), including the action items (which keys to get, which sources changed or are non-commercial).
+Every source, including those planned for later phases, was verified live on 2026-10-26: endpoints, keys, rate limits, CORS, and license terms. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), including the action items (which keys to get, which sources changed or are non-commercial).
 
 Attribution for each provider is shown in the app (the info button in the top bar, and the bar at the bottom).
 
@@ -113,28 +134,34 @@ terra-watch/
   apps/
     server/src/
       app.ts, index.ts, env.ts
-      lib/            cache.ts (SWR cache), health.ts (source status), http.ts (fetch with timeout and retry)
-      routes/         events.ts, status.ts
-      sources/usgs/   schema.ts, normalize.ts, source.ts, fixtures/, normalize.test.ts
+      lib/            cache.ts (SWR cache), health.ts, http.ts, geo.ts (simplify, merge, distance), tracked.ts
+      routes/         events.ts, live.ts (live feed, fires, outlook, MDs, geocode), status.ts
+      sources/        usgs/ eonet/ gdacs/ nhc/ nws/ spc/ firms/ geonames/ (each: normalize, fixtures, tests), live.ts (merge)
+    server/data/      places.json (GeoNames index, built by scripts/build-places.mjs)
+    server/test/      routes.test.ts, live.test.ts, upstream.ts (recorded upstreams, offline)
     web/src/
       design/         tokens.css (the single source of design tokens), motion.ts
-      globe/          GlobeEngine.ts, imagery.ts, starfield.ts, sprites.ts, camera.ts, layers/EarthquakeLayer.ts
-      components/     ui/ (primitives), chrome/, events/, globe/, layout/
+      globe/          GlobeEngine.ts, styles.ts, imagery.ts, starfield.ts, sprites.ts, camera.ts
+      globe/layers/   PointLayer.ts, AreaLayer.ts, TrackLayer.ts, FireLayer.ts
+      components/     ui/, chrome/ (top bar, legend, banner), events/ (live panel, detail/), palette/, globe/, layout/
+      learn/          registry, dialog, hub, kit/ (Stage, StepSlider, QuickCheck, ...), modules/<one folder each>
       data/ state/ lib/
-    web/e2e/          globe.spec.ts, screenshots.spec.ts, fixtures/
-  packages/shared/src/  schema.ts, severity.ts, hazards.ts, sources.ts, text.ts, science/earthquake.ts
+    web/e2e/          globe.spec.ts, screenshots.spec.ts, support.ts, fixtures/
+  packages/shared/src/  schema.ts, severity.ts, hazards.ts, sources.ts, text.ts, science/
   docs/               ARCHITECTURE.md, DESIGN_SYSTEM.md, DATA_SOURCES.md, images/
-  scripts/            build-zones.mjs, build-e2e-fixtures.ts
+  scripts/            build-zones.mjs, build-places.mjs, build-e2e-fixtures.ts
 ```
 
 ## Keyboard
 
-| Keys     | Action                             |
-| -------- | ---------------------------------- |
-| `1`, `2` | Explorer or Meteorologist mode     |
-| `J`, `K` | Next or previous earthquake        |
-| `Esc`    | Close the event panel              |
-| `+`, `-` | Zoom in or out                     |
-| `0`      | Back to your region                |
-| `T`      | Toggle light and dark theme        |
-| Arrows   | Rotate the globe when it has focus |
+| Keys         | Action                             |
+| ------------ | ---------------------------------- |
+| `Cmd K`, `/` | Search places, events, and layers  |
+| `1`, `2`     | Explorer or Meteorologist mode     |
+| `J`, `K`     | Next or previous event in the list |
+| `L`          | Open the Learn library             |
+| `Esc`        | Close the event panel              |
+| `+`, `-`     | Zoom in or out                     |
+| `0`          | Back to your region                |
+| `T`          | Toggle light and dark theme        |
+| Arrows       | Rotate the globe when it has focus |

@@ -8,15 +8,22 @@ export function DetailPanelContent() {
   const selectedId = useAppStore((s) => s.selectedId);
   const select = useAppStore((s) => s.select);
   const event = useSelectedEvent();
-  const detail = useEventDetail(selectedId);
+  // Only earthquakes have a per event endpoint. Everything else lives in the live feed.
+  const quake = selectedId?.startsWith('usgs:') ?? false;
+  const detail = useEventDetail(quake ? selectedId : null);
   const close = () => select(null);
 
   if (event) return <EventDetail event={event} onClose={close} />;
-  if (detail.isError) {
+  if (detail.isError || (!quake && selectedId)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
-        <p className="text-sm font-medium text-ink">This event could not be loaded</p>
-        <p className="text-xs text-ink-3">{detail.error.message}</p>
+        <p className="text-sm font-medium text-ink">
+          {quake ? 'This event could not be loaded' : 'This event is no longer in the live feed'}
+        </p>
+        <p className="text-xs text-ink-3">
+          {detail.error?.message ??
+            'Warnings drop off when they end, and other events when they leave the time window.'}
+        </p>
         <button
           type="button"
           onClick={close}

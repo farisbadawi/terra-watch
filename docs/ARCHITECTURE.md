@@ -1,16 +1,16 @@
 # Terra Watch · Architecture
 
-Last updated: 2026-10-26 (end of Phase 1).
+Last updated: 2026-10-26 (end of Phase 2).
 
 ## Overview
 
 ```
  Browser                                                   Upstream agencies
  ┌──────────────────────────────────────────┐              ┌─────────────────────────┐
- │ React UI (panels, lists, cards)          │              │ USGS feeds (Phase 1)    │
- │   Zustand: mode, theme, selection        │   /api/*     │ EONET, GDACS, NHC, NWS, │
- │   TanStack Query: fetch, poll, cache ────┼─────────────▶│ SPC, FIRMS (Phase 2)    │
- │                                          │   Fastify    │ ...                     │
+ │ React UI (panels, palette, Learn)        │              │ USGS, EONET, GDACS,     │
+ │   Zustand: mode, theme, layers, selection│   /api/*     │ NHC, NWS, SPC, IEM,     │
+ │   TanStack Query: fetch, poll, cache ────┼─────────────▶│ NASA FIRMS              │
+ │                                          │   Fastify    │ (GeoNames: local index) │
  │ GlobeEngine (imperative CesiumJS)        │   gateway ──▶│                         │
  │   imagery tiles direct from GIBS / EOX ──┼──────────────┼▶ NASA GIBS, EOX tiles    │
  └──────────────────────────────────────────┘              └─────────────────────────┘
@@ -28,23 +28,27 @@ Imagery tiles are loaded directly from NASA GIBS and EOX: both serve `access-con
 
 Every hazard, from every source, is normalized into one `HazardEvent`:
 
-| Field                                 | Notes                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------ |
-| `id`                                  | `${source}:${sourceEventId}`, globally unique                                  |
-| `source`, `sourceEventId`             | Provider id from the source registry, and its own id                           |
-| `hazardType`                          | One of the hazard registry types (earthquake, wildfire, volcano, tornado, ...) |
-| `title`                               | Human readable, dash free (see `tidyDashes`)                                   |
-| `startTime`, `endTime`, `updatedTime` | ISO 8601 with offset                                                           |
-| `geometry`                            | GeoJSON Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon  |
-| `anchor`                              | Representative `[lon, lat]` for markers, clustering, and camera targets        |
-| `severity`                            | 0 Minor, 1 Low, 2 Moderate, 3 High, 4 Extreme                                  |
-| `magnitude`, `magnitudeUnit`          | The source's own measure (Mw, mph, acres, VEI, EF, ...)                        |
-| `sourceUrl`                           | Link to the provider's page for the event                                      |
-| `details`                             | Hazard specific, typed per hazard (earthquake details are fully typed)         |
+| Field                                 | Notes                                                                                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `id`                                  | `${source}:${sourceEventId}`, globally unique                                                               |
+| `source`, `sourceEventId`             | Provider id from the source registry, and its own id                                                        |
+| `hazardType`                          | One of the hazard registry types (earthquake, wildfire, volcano, tornado, ...)                              |
+| `title`                               | Human readable, dash free (see `tidyDashes`)                                                                |
+| `startTime`, `endTime`, `updatedTime` | ISO 8601 with offset                                                                                        |
+| `geometry`                            | GeoJSON Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon                               |
+| `anchor`                              | Representative `[lon, lat]` for markers, clustering, and camera targets                                     |
+| `severity`                            | 0 Minor, 1 Low, 2 Moderate, 3 High, 4 Extreme                                                               |
+| `magnitude`, `magnitudeUnit`          | The source's own measure (Mw, mph, acres, VEI, EF, ...)                                                     |
+| `sourceUrl`                           | Link to the provider's page for the event                                                                   |
+| `details`                             | Hazard specific, a union keyed by `kind`: `earthquake`, `cyclone`, `alert`, `storm-report`, `natural-event` |
 
 `hazardEventSchema` is a union of per hazard schemas, so each hazard gets a strict `details` type as it is added. The server validates upstream payloads with lenient source schemas, then emits strict shared types; the web app validates every response at the boundary, so a changed upstream fails loudly in one place instead of crashing a component.
 
-### Severity mapping (earthquakes)
+### Severity mappings
+
+Each source has its own mapping onto the shared 0 to 4 scale, next to the others in `packages/shared/src/severity.ts`, all unit tested.
+
+#### Earthquakes
 
 | Severity   | Magnitude     | PAGER alert (raises the level) |
 | ---------- | ------------- | ------------------------------ |
@@ -54,11 +58,30 @@ Every hazard, from every source, is normalized into one `HazardEvent`:
 | 3 High     | 6.0 to 6.9    | yellow                         |
 | 4 Extreme  | 7.0 and above | orange, red                    |
 
-Deep focus quakes (over 300 km) that PAGER rates green are capped at High. The mapping is the maximum of the magnitude band and the PAGER level, and is unit tested in `packages/shared/test/severity.test.ts`. Each later source gets its own mapping next to it (EF scale, Saffir-Simpson, VEI, GDACS alert level, NWS severity and certainty).
+Deep focus quakes (over 300 km) that PAGER rates green are capped at High. The mapping is the maximum of the magnitude band and the PAGER level.
+
+#### Everything else
+
+| Source                | Mapping                                                                                                                                                                                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tropical cyclones     | Depression Low, tropical storm Moderate, category 1 and 2 High, category 3 and above Extreme (Saffir-Simpson from 1 minute wind in knots). A GDACS alert can raise it                                                                                             |
+| NWS warnings, watches | Tornado Warning High, Extreme when tagged considerable, catastrophic, or PDS. Severe Thunderstorm and Flash Flood Warnings Moderate, High with a damage tag. Any emergency is Extreme. Tornado Watch Moderate, Severe Thunderstorm Watch Low, one higher when PDS |
+| SPC storm reports     | Tornado High, Extreme once rated EF3 or more. Hail and wind Low, Moderate at SPC's significant thresholds (2 inch hail, 75 mph wind)                                                                                                                              |
+| GDACS events          | Green Low, orange High, red Extreme                                                                                                                                                                                                                               |
+| Wildfires (by size)   | Low, Moderate from 5,000 acres, High from 50,000, Extreme from 250,000                                                                                                                                                                                            |
 
 ## Gateway (apps/server)
 
-- **Routes** (Phase 1): `GET /api/events?hazard=earthquake&window=day|week|month&minMagnitude=n`, `GET /api/events/:id`, `GET /api/status`, `GET /api/health`.
+- **Routes**:
+  - `GET /api/events?hazard=earthquake&window=day|week|month&minMagnitude=n` and `GET /api/events/:id` (USGS)
+  - `GET /api/events/live?window=` every other hazard, merged
+  - `GET /api/fires` (FIRMS, binned to 0.25 degree cells for the planet) and `GET /api/fires?bbox=` (raw detections for the view, binned to 0.02 degrees above 40,000)
+  - `GET /api/outlooks/spc?day=1`, `GET /api/mesoscale`, `GET /api/geocode?q=`
+  - `GET /api/status`, `GET /api/health`
+- **Live merge** (`sources/live.ts`): NHC, EONET, NWS, and SPC reports are fetched in parallel, then GDACS (which needs NHC's storms to skip). A storm that NHC covers is dropped from GDACS (by name, or within 400 km) and from EONET (by name); fires, floods, and eruptions that GDACS and EONET both list are merged by distance. One failing agency never fails the response; each source's status rides along in `meta.sources`.
+- **Warnings end on time**: NWS alerts whose `ends` (or `expires`) has passed are removed at request time, not when cached, so a stale copy served during an NWS outage never shows an ended warning. Cancelled and expired VTEC actions are dropped in the normalizer.
+- **NWS geometry**: only about 5% of alerts carry a polygon, so the gateway resolves the affected forecast zones and counties, simplifies and merges them, and keeps them in memory and on disk (`CACHE_DIR`).
+- **Cyclone geometry**: NHC tracks and cones come from NOAA's ArcGIS map service (the layer ids are resolved by name, since they shift between storms); GDACS geometry supplies tracks and cones elsewhere, split into past and forecast at the advisory.
 - **Feed selection**: the smallest USGS summary feed that still contains every quake at or above the requested magnitude (4.5, 2.5, 1.0, or all), then filtered.
 - **Cache** (`lib/cache.ts`): in memory, stale while revalidate, request de-duplication, bounded size. Fresh entries are served directly; past the TTL they are served while a background refresh runs; if the upstream fails, the last good value keeps being served for up to `maxStaleMs`, flagged `stale: true`. USGS: 60 s TTL to match the feed cadence.
 - **Source health** (`lib/health.ts`): each upstream call records success with latency or failure with the error. A failure while a cached copy exists is `degraded`; without one it is `down`. The UI shows this per source.
@@ -69,7 +92,7 @@ When the cache needs to survive restarts or be shared across instances (deployme
 
 ## Globe (apps/web/src/globe)
 
-React never talks to Cesium directly. `GlobeView` creates one `GlobeEngine` and calls a small API (`setEarthquakes`, `setSelected`, `flyToEvent`, `playIntro`, `zoom`, `resetView`, `project`); the engine reports picks and hovers through callbacks. This is the main departure from the suggested Resium approach: Resium wraps the Entity API, which costs too much once later phases draw tens of thousands of fire hotspots, and it fights per frame animation.
+React never talks to Cesium directly. `GlobeView` creates one `GlobeEngine` and calls a small API (`setEvents`, `setVisibility`, `setMode`, `setFires`, `setOutlook`, `setMesoscale`, `setSelected`, `flyToEvent`, `flyToPlace`, `playIntro`, `zoom`, `resetView`, `project`); the engine reports picks, hovers, view changes, and outlook clicks through callbacks. This is the main departure from the suggested Resium approach: Resium wraps the Entity API, which costs too much once later phases draw tens of thousands of fire hotspots, and it fights per frame animation.
 
 Rendering choices:
 
@@ -78,7 +101,8 @@ Rendering choices:
 - **Edge of the planet**: Cesium's sky atmosphere only glows on the sunlit side, so a slightly larger ellipsoid with a rim lighting material outlines the whole limb. A faint moonlit Earth on the night side keeps the planet readable against space.
 - **Stars**: a seeded procedural cube map (six 2048 px canvases), crisp and sparse.
 - **Markers**: canvas generated sprites (white hot core, gaussian halo, glowing rings), cached as data URLs so every marker shares one texture atlas slot. All earthquake billboards live in a single collection rebuilt in a fixed order (halos, clusters, rings, cores), because Cesium sorts translucent draws between collections by distance and would otherwise let a cluster cover a strong quake.
-- **Clustering**: Supercluster over minor, older quakes only. Clusters slide aside in screen space when they would cover a strong, live, or selected quake. A selected minor quake is pulled out of its cluster.
+- **Layers** (`globe/layers/`): one `PointLayer` per hazard group (each with its own Supercluster and sprite style from `styles.ts`), an `AreaLayer` for warning and watch polygons, cones, the outlook, and MDs (ground primitives, a hatch material for CIG areas, glowing outlines that pulse for tornado warnings and emergencies), a `TrackLayer` for cyclone tracks with stage letters, and a `FireLayer` that colors detections by radiative power. Explorer uses each hazard's signature color; Meteorologist mode switches to the NWS and SPC conventions.
+- **Clustering**: Supercluster over minor, older events only. Clusters slide aside in screen space when they would cover a strong, live, or selected marker, and a per frame pass in the engine keeps cluster discs from different layers (or the same layer near the limb) from stacking. A selected minor event is pulled out of its cluster.
 - **Culling**: billboards ignore the depth buffer (so they never clip into the surface) and an ellipsoidal horizon test hides anything on the far side.
 - **Animation**: one `preUpdate` loop animates pulses (under an hour old), ripples (High and above), breathing halos, and the selection reticle, with scratch objects so it allocates nothing per frame. Reduced motion swaps animation for static rings.
 - **Camera**: `framedPose` computes a pose that looks at the target, then rotates the view so the target sits in the center of the area not covered by panels (desktop side panels, mobile bottom sheet). Flights use quartic easing with distance based duration; reduced motion jumps instead.
@@ -86,14 +110,20 @@ Rendering choices:
 
 ## Frontend state and data
 
-- **Zustand** (`state/store.ts`): mode, theme, live window, magnitude filter, sort, selection, highlight, and a `flyNonce` that distinguishes user initiated selections (which fly the camera) from passive ones. Preferences persist with storage that never throws.
-- **TanStack Query** (`data/queries.ts`): earthquakes poll every 60 s and keep the previous window on screen while the next loads (no flash, no layout shift); event detail and source status are separate queries.
+- **Zustand** (`state/store.ts`): mode, theme, live window, magnitude filter, sort, layer visibility, selection, highlight, the camera view, the open Learn module, the palette, and a `flyNonce` that distinguishes user initiated selections (which fly the camera) from passive ones. Preferences persist (versioned, with a migration) in storage that never throws.
+- **TanStack Query** (`data/queries.ts`): earthquakes and the live feed poll every 60 s, fires every 15 minutes (switching to raw detections for the view below 1,800 km), and the outlook and MDs only while their layers are on. Every query keeps the previous data on screen while the next loads.
+- **One list for everything**: `useVisibleEvents` applies the toggles and sorts by significance (severity first, then warnings and cyclones, then recency) or time. The list, the digest, `J`/`K`, and the globe's label all read from it.
+
+## Learn (apps/web/src/learn)
+
+Interactive explainers, one folder per module under `learn/modules/`, discovered with `import.meta.glob`, so adding a module touches no shared file. Each module declares the concepts it explains (`ef`, `saffir-simpson`, `hail-size`, `watch-warning`, ...). Anywhere a value of that kind appears, a `ConceptChip` or a Learn link opens the module focused on that value (an EF3 opens on EF3, a 1.75 inch hail report on golf ball hail), and `?learn=<id>&focus=<value>` deep links work too. Modules are lazy loaded, share a small kit (`Stage`, `StepSlider`, `Readout`, `Fact`, `QuickCheck`, `useFrame`, `useInView`), respect reduced motion, end with a short quiz, and cite their sources; progress is kept in the browser.
+
 - **Region**: the opening shot is the viewer's region from their IANA time zone (`lib/zones.json`, generated from the tz database's `zone.tab` by `scripts/build-zones.mjs`), or a `?at=lat,lon` deep link.
 
 ## Testing
 
-- **Unit** (Vitest, 74 tests): severity mapping, earthquake science helpers, USGS normalizers against recorded real payloads plus edge cases, the cache, the routes with a fake upstream, formatting, place phrasing, and fault style.
-- **End to end** (Playwright, desktop and mobile): the globe loads with the list, clicking a marker on the WebGL canvas opens the event (using `window.__terra.project(id)` for its screen position), the list opens events and Meteorologist detail, and the app degrades gracefully when the API is down. The API is mocked from fixtures generated by the real normalizers (`scripts/build-e2e-fixtures.ts`), and imagery is blocked, so the suite is fully offline.
+- **Unit** (Vitest): severity mappings, science helpers, every normalizer against recorded real payloads plus edge cases, the cache, geometry helpers, place search, the live merge and its de-duplication, outages, ended warnings, the commercial use guard on the source registry, formatting, and each Learn module's science.
+- **End to end** (Playwright, desktop and mobile): the globe loads, clicking a marker on the WebGL canvas opens the event (using `window.__terra.project(id)`), the palette finds events and places, hazard toggles change the list, a tornado warning raises the banner and opens its countdown, a cyclone shows its intensity, and the app degrades gracefully when the API is down. Fixtures are recorded by running the real server against the recorded upstream payloads (`scripts/build-e2e-fixtures.ts`, `apps/server/test/upstream.ts`); the browser clock is pinned to the recording time and imagery is blocked, so the suite is fully offline.
 - **Design review**: `npm run screenshots` captures desktop and mobile states with real imagery for each phase's critique.
 
 ## Decisions log
@@ -107,17 +137,17 @@ Rendering choices:
 | Region from time zone                               | No permission prompt, no third party IP lookup, nothing leaves the browser                                                                                                    |
 | Tailwind v4 `@theme static`                         | Tailwind otherwise drops theme variables no utility uses, and the globe and inline styles read tokens at runtime                                                              |
 | Severity is shown as a five step meter plus a label | Color is never the only carrier of meaning                                                                                                                                    |
+| Only commercially usable sources                    | The app may be used commercially; `SourceInfo.commercialUse` records each source's terms and a unit test rejects non-commercial ones                                          |
+| Keyless FIRMS global files                          | Planet scale fires need no key; the 24 hour VIIRS files are binned on the server and served raw for the view when zoomed in                                                   |
+| Offline place search from GeoNames                  | No third party geocoder (no key, no per request cost, nothing about the user leaves the server); about 33,000 cities and every country in a 650 KB gzipped index              |
+| Hail and wind grouped with tornadoes                | Beginners think in "severe storms"; the Cyclones toggle is tropical systems only                                                                                              |
+| Learn modules as self contained folders             | Built in parallel without touching shared files; every fact must come from an agency or a cited study                                                                         |
 
 ## Plan for later phases (informed by the source verification)
 
 See [DATA_SOURCES.md](DATA_SOURCES.md) for details. The findings that change the design:
 
-- **Phase 2**
-  - NWS requires a User-Agent with contact information. Only about 5% of active alerts carry a polygon, so the gateway must resolve zone geometry.
-  - "Tornado emergency" and PDS come from `tornadoDamageThreat` and the product text. PDS watches have no API flag; IEM provides `is_pds`.
-  - SPC hatched significant areas moved from `sig*` to `cig*` files in March 2026, and the probability files now mix CIG polygons in, so filter on `LABEL`.
-  - NHC JSON has no CORS (the gateway proxies it); forecast cones come from NOAA's ArcGIS service as GeoJSON.
-  - FIRMS needs a free key, or keyless global CSVs.
+- **Phase 2** (done): the findings that shaped it were NWS's User-Agent requirement and missing polygons, damage threat and PDS detection from tags and product text, SPC's move from `sig*` to `cig*` files, NHC's missing CORS, and FIRMS's keyless global files.
 - **Phase 3**
   - PostgreSQL and PostGIS via Homebrew (Docker is not installed on the development machine).
   - The IBTrACS full CSV is 333 MB, so ingestion is a streaming job.
