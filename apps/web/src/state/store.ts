@@ -21,6 +21,9 @@ interface AppState {
   introDone: boolean;
   /** Set when WebGL or the renderer fails. The rest of the app keeps working. */
   globeError: string | null;
+  /** The open Learn module, if any, and the value it should start on. */
+  learn: { moduleId: string; focus?: string } | null;
+  learnHubOpen: boolean;
   setMode: (mode: Mode) => void;
   setTheme: (theme: Theme) => void;
   setLiveWindow: (window: LiveWindow) => void;
@@ -31,6 +34,9 @@ interface AppState {
   setGlobeReady: () => void;
   setIntroDone: () => void;
   setGlobeError: (message: string) => void;
+  openLearn: (moduleId: string, focus?: string) => void;
+  closeLearn: () => void;
+  setLearnHubOpen: (open: boolean) => void;
 }
 
 /** Storage that never throws (private windows and blocked storage just skip persistence). */
@@ -58,6 +64,16 @@ const safeStorage = createJSONStorage(() => ({
   },
 }));
 
+/** `?learn=ef-scale&focus=EF3` opens a Learn module directly (shareable, and handy in tests). */
+function initialLearn(): AppState['learn'] {
+  if (typeof location === 'undefined') return null;
+  const params = new URLSearchParams(location.search);
+  const moduleId = params.get('learn');
+  if (!moduleId) return null;
+  const focus = params.get('focus');
+  return { moduleId, ...(focus ? { focus } : {}) };
+}
+
 const initialTheme = (): Theme =>
   document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 
@@ -75,6 +91,8 @@ export const useAppStore = create<AppState>()(
       globeReady: false,
       introDone: false,
       globeError: null,
+      learn: initialLearn(),
+      learnHubOpen: false,
       setMode: (mode) => set({ mode }),
       setTheme: (theme) => {
         document.documentElement.dataset.theme = theme;
@@ -97,6 +115,10 @@ export const useAppStore = create<AppState>()(
       setGlobeReady: () => set({ globeReady: true }),
       setIntroDone: () => set({ introDone: true }),
       setGlobeError: (globeError) => set({ globeError, globeReady: true, introDone: true }),
+      openLearn: (moduleId, focus) =>
+        set({ learn: { moduleId, ...(focus ? { focus } : {}) }, learnHubOpen: false }),
+      closeLearn: () => set({ learn: null }),
+      setLearnHubOpen: (learnHubOpen) => set({ learnHubOpen }),
     }),
     {
       name: 'terra-watch:prefs',

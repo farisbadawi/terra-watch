@@ -1,6 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/inter/opsz.css';
 @import '../design/tokens.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
@@ -25,7 +24,9 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
-    font-feature-settings: 'ss01', 'cv11';
+    /* Single storey a and rounded quotes: friendlier, less mechanical. */
+    font-feature-settings: 'cv11', 'ss03';
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -74,12 +75,10 @@
     box-shadow: var(--shadow-popover);
   }
 
-  /* Data readouts: tabular figures so values never jitter as they update. */
+  /* Data readouts: same typeface, tabular figures, so values never jitter as they update. */
   .num {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums slashed-zero;
-    font-feature-settings: 'tnum', 'zero';
-    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'cv11', 'ss03', 'tnum';
   }
 
   .label {

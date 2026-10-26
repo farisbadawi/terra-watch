@@ -14,8 +14,10 @@
 
 @theme static {
   /* Typography */
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Inter with optical sizing: text cuts at small sizes, display cuts for big numbers. */
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Only for code or raw identifiers. Data readouts use the sans with tabular figures. */
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -36,8 +38,8 @@
   --text-hero: 3.5rem;
   --text-hero--line-height: 1;
 
-  --tracking-tightest: -0.035em;
-  --tracking-tight: -0.018em;
+  --tracking-tightest: -0.04em;
+  --tracking-tight: -0.02em;
   --tracking-label: 0.08em;
 
   /* Spacing uses Tailwind's 4px step (--spacing: 0.25rem). Layout constants: */

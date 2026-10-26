@@ -7,6 +7,8 @@ import { MobileChrome } from './components/layout/MobileChrome';
 import { useEarthquakes } from './data/queries';
 import { useIsDesktop } from './lib/hooks';
 import { useShortcuts } from './lib/useShortcuts';
+import { LearnHub } from './learn/LearnHub';
+import { LearnSheet } from './learn/LearnSheet';
 import { useAppStore } from './state/store';
 
 // Cesium is most of the bundle. Loading it lazily lets the splash paint immediately.
@@ -30,6 +32,8 @@ export function App() {
       </Suspense>
       <AnimatePresence>{!globeReady && <Splash key="splash" />}</AnimatePresence>
       {globeReady && (desktop ? <DesktopChrome /> : <MobileChrome />)}
+      <LearnHub />
+      <LearnSheet />
       <LiveAnnouncer />
     </main>
   );

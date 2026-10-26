@@ -11,6 +11,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ['+ / -', 'Zoom in or out'],
   ['0', 'Back to your region'],
   ['T', 'Toggle light and dark theme'],
+  ['L', 'Open Learn'],
   ['Arrows', 'Rotate the globe (when focused)'],
 ];
 

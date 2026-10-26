@@ -10,6 +10,7 @@ function sprite(
   key: string,
   size: number,
   draw: (ctx: CanvasRenderingContext2D, s: number) => void,
+  cacheable = true,
 ): string {
   const hit = cache.get(key);
   if (hit) return hit;
@@ -18,9 +19,16 @@ function sprite(
   const ctx = canvas.getContext('2d');
   if (ctx) draw(ctx, size);
   const url = canvas.toDataURL('image/png');
-  cache.set(key, url);
+  if (cacheable) cache.set(key, url);
   return url;
 }
+
+const LABEL_FONT = "600 24px 'Inter Variable'";
+
+/** Sprites with text are only cached once the web font is ready, so none keep a fallback face. */
+const fontReady = () =>
+  typeof document === 'undefined' || !document.fonts || document.fonts.check(LABEL_FONT);
+if (typeof document !== 'undefined' && document.fonts) void document.fonts.load(LABEL_FONT);
 
 function rgba(hex: string, alpha: number): string {
   const h = hex.replace('#', '');
@@ -98,38 +106,43 @@ export function clusterLabel(count: number): string {
 
 /** Cluster: a translucent glass disc with a glowing rim and the count baked in. */
 export const clusterSprite = (color: string, label: string) =>
-  sprite(`cluster:${color}:${label}`, 112, (ctx, s) => {
-    const c = s / 2;
-    const r = c * 0.5;
+  sprite(
+    `cluster:${color}:${label}`,
+    112,
+    (ctx, s) => {
+      const c = s / 2;
+      const r = c * 0.5;
 
-    const glow = ctx.createRadialGradient(c, c, r * 0.6, c, c, c);
-    glow.addColorStop(0, rgba(color, 0.32));
-    glow.addColorStop(1, rgba(color, 0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, s, s);
+      const glow = ctx.createRadialGradient(c, c, r * 0.6, c, c, c);
+      glow.addColorStop(0, rgba(color, 0.32));
+      glow.addColorStop(1, rgba(color, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, s, s);
 
-    const body = ctx.createRadialGradient(c, c - r * 0.35, 0, c, c, r);
-    body.addColorStop(0, 'rgba(14, 18, 30, 0.72)');
-    body.addColorStop(1, 'rgba(8, 11, 20, 0.86)');
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.arc(c, c, r, 0, Math.PI * 2);
-    ctx.fill();
+      const body = ctx.createRadialGradient(c, c - r * 0.35, 0, c, c, r);
+      body.addColorStop(0, 'rgba(14, 18, 30, 0.72)');
+      body.addColorStop(1, 'rgba(8, 11, 20, 0.86)');
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.arc(c, c, r, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.shadowColor = rgba(color, 0.9);
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = rgba(color, 0.95);
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+      ctx.shadowColor = rgba(color, 0.9);
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = rgba(color, 0.95);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
 
-    ctx.fillStyle = '#f4f6fb';
-    const fontSize = label.length >= 4 ? 21 : label.length === 3 ? 24 : 27;
-    ctx.font = `600 ${fontSize}px 'Geist Mono Variable', ui-monospace, monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, c, c + 1.5);
-  });
+      ctx.fillStyle = '#f4f6fb';
+      const fontSize = label.length >= 4 ? 21 : label.length === 3 ? 24 : 27;
+      ctx.font = `600 ${fontSize}px 'Inter Variable', ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, c, c + 1.5);
+    },
+    fontReady(),
+  );
 
 /** Reads a design token at runtime so the globe and the UI share one palette. */
 export function token(name: string, fallback: string): string {

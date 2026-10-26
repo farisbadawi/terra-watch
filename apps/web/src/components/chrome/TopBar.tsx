@@ -1,4 +1,4 @@
-import { Activity, Compass, Moon, Sun } from 'lucide-react';
+import { Activity, BookOpen, Compass, Moon, Sun } from 'lucide-react';
 import { motion } from 'motion/react';
 import { duration, ease } from '../../design/motion';
 import { useIsDesktop } from '../../lib/hooks';
@@ -51,6 +51,7 @@ export function TopBar() {
   const setMode = useAppStore((s) => s.setMode);
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
+  const setLearnHubOpen = useAppStore((s) => s.setLearnHubOpen);
 
   return (
     <motion.header
@@ -74,6 +75,13 @@ export function TopBar() {
 
       <div className="glass pointer-events-auto flex h-11 items-center gap-0.5 rounded-lg px-1">
         <StatusMenu compact={!desktop} />
+        <IconButton
+          label="Learn: interactive explainers"
+          shortcut="L"
+          onClick={() => setLearnHubOpen(true)}
+        >
+          <BookOpen className="size-4" />
+        </IconButton>
         <IconButton
           label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           shortcut="T"

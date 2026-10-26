@@ -28,6 +28,10 @@ export function useShortcuts(events: readonly EarthquakeEvent[]) {
         case '2':
           s.setMode('meteorologist');
           return;
+        case 'l':
+        case 'L':
+          s.setLearnHubOpen(true);
+          return;
         case 't':
         case 'T':
           s.setTheme(s.theme === 'dark' ? 'light' : 'dark');
