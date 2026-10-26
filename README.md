@@ -87,6 +87,8 @@ Phase 1 uses:
 | EOX Sentinel-2 cloudless 2016                 | High resolution imagery           | No  | CC BY 4.0 (the 2018 and later layers are non-commercial, so they are not used) |
 | CesiumJS                                      | Globe rendering                   | No  | Apache 2.0                                                                     |
 
+Terra Watch is built to be usable commercially: only sources that allow commercial use are registered, and a unit test enforces it. The policy and the replacements for non-commercial sources are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md#commercial-use-policy-decided-2026-10-26).
+
 Every source planned for later phases was verified live on 2026-10-26: endpoints, keys, rate limits, CORS, and license terms. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), including the action items (which keys to get, which sources changed or are non-commercial).
 
 Attribution for each provider is shown in the app (the info button in the top bar, and the bar at the bottom).

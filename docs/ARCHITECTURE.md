@@ -124,9 +124,9 @@ See [DATA_SOURCES.md](DATA_SOURCES.md) for details. The findings that change the
   - The SPC tornado CSV file name changes every year, so the ingest script discovers it.
 - **Phase 4**
   - NEXRAD Level II moved to `unidata-nexrad-level2`; Level III velocity is in `unidata-nexrad-level3`; MRMS comes from `noaa-mrms-pds` on AWS.
-  - RainViewer is now limited to zoom 7, one color scheme, and personal or educational use.
-  - Open-Meteo's free tier is non-commercial with per IP quotas, so call it from the browser rather than the gateway.
+  - RainViewer (personal and educational only) is replaced: NOAA MRMS for the US, ECCC GeoMet for Canada, and NASA GPM IMERG from GIBS for global precipitation.
+  - Open-Meteo's free tier is non-commercial, so forecast fields come from NOAA GFS and HRRR processed in the Python worker.
   - HRRR has every input for STP; GFS lacks 0 to 1 km SRH and shear. Both are GRIB2, processed in the Python worker.
 - **Restricted**
-  - ESWD's agreement forbids publishing raw data, so Europe needs another source or a written exception.
-  - The Northern Tornadoes Project and the Smithsonian GVP are non-commercial.
+  - ESWD's agreement forbids publishing raw data, so there is no European tornado layer at launch.
+  - The Northern Tornadoes Project needs commercial permission (Canadian tornadoes are left out until then), and Smithsonian GVP is replaced by NOAA HazEL volcano data.

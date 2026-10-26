@@ -45,6 +45,31 @@ Suggested phase numbering (the owner can renumber): Phase 1 = globe, imagery, ea
 | GeoNames cities15000                      | 1       | OK                     | No                           | Download                                           | CC BY 4.0                                            | Bundle at build time; no CORS                                        |
 | Natural Earth                             | 1       | OK                     | No                           | Download                                           | Public domain                                        | v5.1.2; GitHub raw has CORS, naciscdn does not                       |
 
+## Commercial use policy (decided 2026-10-26)
+
+Terra Watch is intended for commercial use. Rules:
+
+1. Only sources that allow commercial use are registered in the app. `packages/shared/src/sources.ts` records `commercialUse` for every source, and a unit test fails if one is marked `non-commercial`.
+2. Sources with conditions (fair use limits, no SLA, share-alike) carry a `commercialNote` explaining them.
+3. No agency logos and nothing that implies endorsement. Attribution is text only.
+4. Free public endpoints come with no SLA, so for a commercial launch the gateway cache stays in front of everything, and imagery should move to cached or paid tiles.
+
+What changes from the original plan:
+
+| Originally planned             | Problem for commercial use                                   | Replacement (commercial OK)                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RainViewer radar mosaic        | Personal and educational use only                            | US: NOAA MRMS reflectivity processed in the Python worker (public domain). Canada: ECCC GeoMet radar (verified below). Global: NASA GPM IMERG precipitation from GIBS (verified below) |
+| Open-Meteo free API            | Free tier is non-commercial                                  | NOAA GFS and HRRR processed in the Python worker (public domain, $0). Paid option: an Open-Meteo plan                                                                                  |
+| EOX Sentinel-2 cloudless 2018+ | CC BY-NC-SA, and public endpoints banned for commercial apps | Keep the 2016 mosaic (CC BY 4.0). For production: cache the tiles or buy an EOX dedicated endpoint                                                                                     |
+| Northern Tornadoes Project     | CC BY-NC 4.0                                                 | Ask for commercial permission (ntp@uwo.ca). Until then, Canadian tornadoes are left out                                                                                                |
+| Smithsonian GVP                | Smithsonian Terms of Use are non-commercial                  | NOAA NCEI HazEL volcano locations and eruptions (public domain), with EONET and GDACS for live activity                                                                                |
+| ESWD                           | Raw data may not be published                                | None found. No European tornado layer at launch                                                                                                                                        |
+| IBTrACS                        | WMO Resolution 40 caveat on some agency data                 | Review per agency before launch; NHC HURDAT2 (public domain) covers the Atlantic and East Pacific if a basin must be excluded                                                          |
+| Cesium ion Community tier      | Non-commercial                                               | Stay on GIBS and EOX (default). Paid ion plan only if 3D terrain becomes essential                                                                                                     |
+| GEM Global Active Faults       | CC BY-SA 4.0                                                 | Allowed. Share-alike applies only if the fault data itself is redistributed (for example as downloadable tiles), not to the app                                                        |
+
+Not legal advice: before launch, have the final source list and attributions reviewed, and add terms of service and a privacy policy.
+
 ---
 
 ## Real-time sources
@@ -503,6 +528,21 @@ Latest available on 2026-10-25 (about 1 day latency). For a long anomaly history
 
 ---
 
+### 33. NASA GPM IMERG precipitation (through GIBS)
+
+- Verified: 2026-10-26
+- Status: OK
+- Layers: `IMERG_Precipitation_Rate_30min` and `IMERG_Precipitation_Rate` in the GIBS EPSG:4326 capabilities. Same WMTS URL pattern and CORS as the other GIBS layers.
+- Use: a global, satellite based precipitation layer for regions without ground radar, as the commercial safe replacement for the RainViewer mosaic.
+- License: NASA open data, commercial use allowed. Credit GIBS and GPM IMERG.
+
+### 34. Environment and Climate Change Canada GeoMet (radar)
+
+- Verified: 2026-10-26
+- Status: OK
+- Endpoint: WMS `https://geo.weather.gc.ca/geomet`, layer `RADAR_1KM_RRAI` (rain rate, 1 km). A GetMap request returned a transparent 256 px PNG. CORS `*`. Capabilities list no fees and no access constraints.
+- License: ECCC Data Servers End-use Licence 2.1.1: "a worldwide, royalty-free, perpetual, non-exclusive licence to use the Information, including for commercial purposes". Weather alerts must be reproduced without altering their content. Attribution to ECCC is required.
+
 ## Architecture implications
 
 1. Backend proxy is required (no CORS) for: NHC `CurrentStorms.json` and GIS RSS, FIRMS (API and files), GDACS RSS, MRMS NCEP server, NOMADS, Smithsonian GVP WFS, GeoNames and Natural Earth CDN (build-time downloads). Everything else allows browser access, but several still belong behind a cache (below).
@@ -531,9 +571,9 @@ Latest available on 2026-10-25 (about 1 day latency). For a long anomaly history
 - HTTP `Range` requests for HRRR and GFS fields on AWS using `.idx` offsets.
 - Respect `cache-control` (USGS 60 s, NHC 300 s, SPC 120 s, NWS 5 s) and add server-side caching with polling no faster than: USGS 60 s, NWS 30 to 60 s, SPC 2 to 5 min, NHC 5 min, GDACS and EONET 5 to 10 min, FIRMS 15 to 30 min.
 
-### Terms to decide on now
+### Terms (decided: commercial, see "Commercial use policy" above)
 
-Decide whether Terra Watch is non-commercial (no ads, no subscriptions) or commercial, because these sources depend on it:
+For reference, how each restricted source depends on that choice:
 
 | Source                                | If non-commercial                             | If commercial                                                                   |
 | ------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------- |
