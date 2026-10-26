@@ -48,7 +48,7 @@ A live 3D globe of natural hazards and the history behind them, built for two au
 - Meteorologist mode: compact toggles, layer switches (warnings, watches, reports, FIRMS, outlook, MDs), NWS and SPC color conventions, UTC times, VTEC, advisory tables, and storm motion.
 - A banner while tornado warnings are in effect, which steps through them; emergencies always show, whatever the toggles say.
 - A command palette (`Cmd K` or `/`) that searches places (GeoNames, offline), live events, layers, lessons, and actions.
-- **Learn**: interactive explainers that open from anything they explain. Tap an EF rating, a hurricane category, a hail size, or a warning tag to open its lesson focused on that value. Eight so far: the EF scale, how a supercell makes a tornado, reading an SPC outlook, watch vs warning, hail sizes, hurricane categories and storm surge, how wildfire spreads, and why floodwater is deadly. Every number in them comes from an agency or a cited study.
+- **Learn**: interactive explainers that open from anything they explain. Tap an EF rating, a hurricane category, a hail size, or a warning tag to open its lesson focused on that value. Twelve so far: the EF scale, how a supercell makes a tornado, reading an SPC outlook, watch vs warning, hail sizes, hurricane categories and storm surge, how wildfire spreads, why floodwater is deadly, magnitude vs intensity, plate boundaries, how tsunamis travel, and the volcanic explosivity index. Every number in them comes from an agency or a cited study.
 
 ## Quick start
 
