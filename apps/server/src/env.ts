@@ -18,7 +18,7 @@ const envSchema = z.object({
         .filter(Boolean),
     ),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  DATA_USER_AGENT: z.string().default('TerraWatch/0.1 (local development)'),
+  DATA_USER_AGENT: z.string().default('TerraWatch/0.1 (+https://github.com/farisbadawi/terra-watch)'),
   FIRMS_MAP_KEY: z.string().optional(),
 });
 

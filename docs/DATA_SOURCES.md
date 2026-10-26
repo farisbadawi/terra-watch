@@ -559,17 +559,14 @@ Latest available on 2026-10-25 (about 1 day latency). For a long anomaly history
 
 ### Keys and registrations
 
-- NASA FIRMS MAP_KEY (free): request at `https://firms.modaps.eosdis.nasa.gov/api/map_key/` if regional or dated queries are needed. Optional: the keyless global 24h, 48h and 7d files work without it. Keep the key server-side only.
-- No other free keys are needed. NWS, USGS, EONET, GDACS, NHC, SPC, IEM, GIBS, NEXRAD, MRMS, GFS, HRRR, HazEL, DAT, NTP and GVP are keyless.
-- Paid and opt-in only (flagged per the $0 preference): Open-Meteo commercial plan, EOX commercial license or offline cache for 2018+ imagery. Neither is needed for a non-commercial build.
-- ESWD: do not use unless ESSL grants a written exception. Requires signing a personal agreement with penalty clauses; not recommended.
+None are required (decided 2026-10-26):
+
+- NASA FIRMS: the app uses the keyless global files (`J1_VIIRS_C2_Global_24h.csv`, `SUOMI_VIIRS_C2_Global_7d.csv`, `MODIS_C6_1_Global_24h.csv`). They were verified live, updated within minutes of the check. A free MAP_KEY is only needed for regional or archive queries, and can be added to `.env` as `FIRMS_MAP_KEY` later.
+- ESWD would need a signed agreement, but it is excluded under the commercial use policy.
 
 ### Headers to configure (backend)
 
-- `User-Agent: TerraWatch/0.1 (contact: you@example.com)` on every outbound request (mandatory for api.weather.gov; courteous for NOMADS, IEM, SPC, NHC, GDACS). Replace the placeholder contact with a real project address before launch.
-- `Accept: application/geo+json` for api.weather.gov.
-- HTTP `Range` requests for HRRR and GFS fields on AWS using `.idx` offsets.
-- Respect `cache-control` (USGS 60 s, NHC 300 s, SPC 120 s, NWS 5 s) and add server-side caching with polling no faster than: USGS 60 s, NWS 30 to 60 s, SPC 2 to 5 min, NHC 5 min, GDACS and EONET 5 to 10 min, FIRMS 15 to 30 min.
+- NWS: `DATA_USER_AGENT` defaults to `TerraWatch/0.1 (+https://github.com/farisbadawi/terra-watch)`, verified to return HTTP 200 on 2026-10-26. Contact details are optional; add an email before a public launch so NWS can reach the operator if traffic causes a problem.
 
 ### Terms (decided: commercial, see "Commercial use policy" above)
 
