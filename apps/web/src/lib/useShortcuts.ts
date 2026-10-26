@@ -1,0 +1,63 @@
+import { useEffect } from 'react';
+import { globeController } from '../globe/controller';
+import { useAppStore } from '../state/store';
+import { initialView } from './region';
+import type { EarthquakeEvent } from '@terra/shared';
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
+/** Global single key shortcuts. Ignored while typing or when a popover is open. */
+export function useShortcuts(events: readonly EarthquakeEvent[]) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      // Our popovers handle their own Escape. (Cesium keeps a hidden role=dialog credits box, so match ours only.)
+      const popoverOpen = document.querySelector('[data-popover]') != null;
+      const s = useAppStore.getState();
+      const engine = globeController.current;
+
+      switch (e.key) {
+        case 'Escape':
+          if (!popoverOpen && s.selectedId) s.select(null);
+          return;
+        case '1':
+          s.setMode('explorer');
+          return;
+        case '2':
+          s.setMode('meteorologist');
+          return;
+        case 't':
+        case 'T':
+          s.setTheme(s.theme === 'dark' ? 'light' : 'dark');
+          return;
+        case '+':
+        case '=':
+          engine?.zoom(1);
+          return;
+        case '-':
+        case '_':
+          engine?.zoom(-1);
+          return;
+        case '0':
+          engine?.resetView(initialView());
+          return;
+        case 'j':
+        case 'k': {
+          if (!events.length) return;
+          const index = events.findIndex((ev) => ev.id === s.selectedId);
+          const next =
+            index === -1
+              ? 0
+              : Math.min(events.length - 1, Math.max(0, index + (e.key === 'j' ? 1 : -1)));
+          const target = events[next];
+          if (target) s.select(target.id, { fly: true });
+          return;
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [events]);
+}

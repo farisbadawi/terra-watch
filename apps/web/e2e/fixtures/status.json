@@ -1,0 +1,13 @@
+{
+ "sources": [
+  {
+   "id": "usgs",
+   "state": "ok",
+   "lastSuccessAt": "2026-10-26T20:00:00.000Z",
+   "lastErrorAt": null,
+   "lastError": null,
+   "latencyMs": 180
+  }
+ ],
+ "checkedAt": "2026-10-26T20:00:00.000Z"
+}

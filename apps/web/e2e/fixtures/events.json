@@ -1,0 +1,463 @@
+{
+ "events": [
+  {
+   "id": "usgs:us7000ttb5",
+   "source": "usgs",
+   "sourceEventId": "us7000ttb5",
+   "hazardType": "earthquake",
+   "title": "74 km SE of Rasht, Tajikistan",
+   "startTime": "2026-10-26T18:07:04.209Z",
+   "endTime": null,
+   "updatedTime": "2026-10-26T18:29:32.040Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     71.0764,
+     38.6442
+    ]
+   },
+   "anchor": [
+    71.0764,
+    38.6442
+   ],
+   "severity": 1,
+   "magnitude": 4.5,
+   "magnitudeUnit": "mb",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000ttb5",
+   "details": {
+    "depthKm": 47.34,
+    "place": "74 km SE of Rasht, Tajikistan",
+    "magType": "mb",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "tsunamiFlag": false,
+    "significance": 312,
+    "reviewStatus": "reviewed",
+    "network": "us",
+    "stationCount": 35,
+    "azimuthalGapDeg": 152,
+    "rmsSec": 1,
+    "minDistanceDeg": 1.005,
+    "products": [
+     "origin",
+     "phase-data"
+    ],
+    "timezoneOffsetMin": null
+   }
+  },
+  {
+   "id": "usgs:aka2026vfmqfn",
+   "source": "usgs",
+   "sourceEventId": "aka2026vfmqfn",
+   "hazardType": "earthquake",
+   "title": "88 km ENE of McCarthy, Alaska",
+   "startTime": "2026-10-26T14:02:54.892Z",
+   "endTime": null,
+   "updatedTime": "2026-10-26T19:40:00.040Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -141.316,
+     61.636
+    ]
+   },
+   "anchor": [
+    -141.316,
+    61.636
+   ],
+   "severity": 0,
+   "magnitude": 2.8,
+   "magnitudeUnit": "ml",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/aka2026vfmqfn",
+   "details": {
+    "depthKm": 5,
+    "place": "88 km ENE of McCarthy, Alaska",
+    "magType": "ml",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "tsunamiFlag": false,
+    "significance": 121,
+    "reviewStatus": "automatic",
+    "network": "ak",
+    "stationCount": 46,
+    "azimuthalGapDeg": 52,
+    "rmsSec": 0.6,
+    "minDistanceDeg": 0.4,
+    "products": [
+     "origin",
+     "phase-data"
+    ],
+    "timezoneOffsetMin": null
+   }
+  },
+  {
+   "id": "usgs:us6000u4zm",
+   "source": "usgs",
+   "sourceEventId": "us6000u4zm",
+   "hazardType": "earthquake",
+   "title": "18 km E of Kentrí, Greece",
+   "startTime": "2026-10-26T13:20:02.823Z",
+   "endTime": null,
+   "updatedTime": "2026-10-26T19:38:27.092Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     25.9536,
+     35.0335
+    ]
+   },
+   "anchor": [
+    25.9536,
+    35.0335
+   ],
+   "severity": 1,
+   "magnitude": 4.4,
+   "magnitudeUnit": "mb",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u4zm",
+   "details": {
+    "depthKm": 10,
+    "place": "18 km E of Kentrí, Greece",
+    "magType": "mb",
+    "felt": 1,
+    "cdi": 2.7,
+    "mmi": null,
+    "alert": null,
+    "tsunamiFlag": false,
+    "significance": 298,
+    "reviewStatus": "reviewed",
+    "network": "us",
+    "stationCount": 50,
+    "azimuthalGapDeg": 61,
+    "rmsSec": 0.55,
+    "minDistanceDeg": 0.908,
+    "products": [
+     "dyfi",
+     "origin",
+     "phase-data"
+    ],
+    "timezoneOffsetMin": null
+   }
+  },
+  {
+   "id": "usgs:nc75455061",
+   "source": "usgs",
+   "sourceEventId": "nc75455061",
+   "hazardType": "earthquake",
+   "title": "4 km SE of Aromas, CA",
+   "startTime": "2026-10-26T13:10:33.190Z",
+   "endTime": null,
+   "updatedTime": "2026-10-26T16:43:00.468Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -121.605003356934,
+     36.8626670837402
+    ]
+   },
+   "anchor": [
+    -121.605003356934,
+    36.8626670837402
+   ],
+   "severity": 0,
+   "magnitude": 2.5,
+   "magnitudeUnit": "md",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/nc75455061",
+   "details": {
+    "depthKm": 4.83,
+    "place": "4 km SE of Aromas, CA",
+    "magType": "md",
+    "felt": 6,
+    "cdi": 3.4,
+    "mmi": null,
+    "alert": null,
+    "tsunamiFlag": false,
+    "significance": 98,
+    "reviewStatus": "automatic",
+    "network": "nc",
+    "stationCount": 64,
+    "azimuthalGapDeg": 49,
+    "rmsSec": 0.17,
+    "minDistanceDeg": 0.024,
+    "products": [
+     "dyfi",
+     "focal-mechanism",
+     "nearby-cities",
+     "origin",
+     "phase-data"
+    ],
+    "timezoneOffsetMin": null
+   }
+  },
+  {
+   "id": "usgs:us6000u4zb",
+   "source": "usgs",
+   "sourceEventId": "us6000u4zb",
+   "hazardType": "earthquake",
+   "title": "205 km NW of Port-Olry, Vanuatu",
+   "startTime": "2026-10-26T12:13:30.652Z",
+   "endTime": null,
+   "updatedTime": "2026-10-26T12:30:59.040Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     165.6029,
+     -13.8613
+    ]
+   },
+   "anchor": [
+    165.6029,
+    -13.8613
+   ],
+   "severity": 2,
+   "magnitude": 5.2,
+   "magnitudeUnit": "mww",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u4zb",
+   "details": {
+    "depthKm": 10,
+    "place": "205 km NW of Port-Olry, Vanuatu",
+    "magType": "mww",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "tsunamiFlag": false,
+    "significance": 416,
+    "reviewStatus": "reviewed",
+    "network": "us",
+    "stationCount": 45,
+    "azimuthalGapDeg": 104,
+    "rmsSec": 0.66,
+    "minDistanceDeg": 6.77,
+    "products": [
+     "moment-tensor",
+     "origin",
+     "phase-data"
+    ],
+    "timezoneOffsetMin": null
+   }
+  },
+  {
+   "id": "usgs:us6000u4r9",
+   "source": "usgs",
+   "sourceEventId": "us6000u4r9",
+   "hazardType": "earthquake",
+   "title": "Bonin Islands, Japan region",
+   "startTime": "2026-10-25T02:09:23.818Z",
+   "endTime": null,
+   "updatedTime": "2026-10-26T02:15:48.547Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.6184,
+     27.7953
+    ]
+   },
+   "anchor": [
+    139.6184,
+    27.7953
+   ],
+   "severity": 3,
+   "magnitude": 6.5,
+   "magnitudeUnit": "mww",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u4r9",
+   "details": {
+    "depthKm": 492.38,
+    "place": "Bonin Islands, Japan region",
+    "magType": "mww",
+    "felt": null,
+    "cdi": null,
+    "mmi": 0,
+    "alert": "green",
+    "tsunamiFlag": true,
+    "significance": 650,
+    "reviewStatus": "reviewed",
+    "network": "us",
+    "stationCount": 124,
+    "azimuthalGapDeg": 24,
+    "rmsSec": 0.8,
+    "minDistanceDeg": 7.706,
+    "products": [
+     "impact-link",
+     "losspager",
+     "moment-tensor",
+     "origin",
+     "phase-data",
+     "shakemap"
+    ],
+    "timezoneOffsetMin": null
+   }
+  },
+  {
+   "id": "usgs:us6000u4j2",
+   "source": "usgs",
+   "sourceEventId": "us6000u4j2",
+   "hazardType": "earthquake",
+   "title": "197 km WNW of Port-Olry, Vanuatu",
+   "startTime": "2026-10-24T02:31:28.641Z",
+   "endTime": null,
+   "updatedTime": "2026-10-25T02:37:32.973Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     165.5455,
+     -14.0558
+    ]
+   },
+   "anchor": [
+    165.5455,
+    -14.0558
+   ],
+   "severity": 3,
+   "magnitude": 6.9,
+   "magnitudeUnit": "mww",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u4j2",
+   "details": {
+    "depthKm": 10,
+    "place": "197 km WNW of Port-Olry, Vanuatu",
+    "magType": "mww",
+    "felt": 4,
+    "cdi": 4.8,
+    "mmi": 5.1,
+    "alert": "green",
+    "tsunamiFlag": true,
+    "significance": 734,
+    "reviewStatus": "reviewed",
+    "network": "us",
+    "stationCount": 57,
+    "azimuthalGapDeg": 42,
+    "rmsSec": 0.91,
+    "minDistanceDeg": 6.57,
+    "products": [
+     "associate",
+     "dyfi",
+     "ground-failure",
+     "impact-link",
+     "losspager",
+     "origin",
+     "phase-data",
+     "shakemap"
+    ],
+    "timezoneOffsetMin": null
+   }
+  },
+  {
+   "id": "usgs:us6000u43g",
+   "source": "usgs",
+   "sourceEventId": "us6000u43g",
+   "hazardType": "earthquake",
+   "title": "191 km ENE of Nagqu, China",
+   "startTime": "2026-10-22T14:33:40.353Z",
+   "endTime": null,
+   "updatedTime": "2026-10-24T06:28:16.586Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     93.7797,
+     32.3805
+    ]
+   },
+   "anchor": [
+    93.7797,
+    32.3805
+   ],
+   "severity": 4,
+   "magnitude": 7,
+   "magnitudeUnit": "mww",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u43g",
+   "details": {
+    "depthKm": 18,
+    "place": "191 km ENE of Nagqu, China",
+    "magType": "mww",
+    "felt": 8,
+    "cdi": 7.4,
+    "mmi": 8.2,
+    "alert": "orange",
+    "tsunamiFlag": false,
+    "significance": 1006,
+    "reviewStatus": "reviewed",
+    "network": "us",
+    "stationCount": 131,
+    "azimuthalGapDeg": 21,
+    "rmsSec": 1.01,
+    "minDistanceDeg": 8.956,
+    "products": [
+     "dyfi",
+     "finite-fault",
+     "general-text",
+     "ground-failure",
+     "losspager",
+     "moment-tensor",
+     "origin",
+     "phase-data",
+     "shakemap"
+    ],
+    "timezoneOffsetMin": null
+   }
+  },
+  {
+   "id": "usgs:us6000u3jl",
+   "source": "usgs",
+   "sourceEventId": "us6000u3jl",
+   "hazardType": "earthquake",
+   "title": "197 km NW of Port-Olry, Vanuatu",
+   "startTime": "2026-10-20T04:20:38.737Z",
+   "endTime": null,
+   "updatedTime": "2026-10-20T06:28:59.943Z",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     165.5892,
+     -13.9906
+    ]
+   },
+   "anchor": [
+    165.5892,
+    -13.9906
+   ],
+   "severity": 3,
+   "magnitude": 6.3,
+   "magnitudeUnit": "mww",
+   "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u3jl",
+   "details": {
+    "depthKm": 16,
+    "place": "197 km NW of Port-Olry, Vanuatu",
+    "magType": "mww",
+    "felt": 1,
+    "cdi": 3.4,
+    "mmi": 4.1,
+    "alert": "green",
+    "tsunamiFlag": true,
+    "significance": 611,
+    "reviewStatus": "reviewed",
+    "network": "us",
+    "stationCount": 138,
+    "azimuthalGapDeg": 27,
+    "rmsSec": 0.81,
+    "minDistanceDeg": 6.641,
+    "products": [
+     "dyfi",
+     "ground-failure",
+     "impact-link",
+     "losspager",
+     "moment-tensor",
+     "origin",
+     "phase-data",
+     "shakemap"
+    ],
+    "timezoneOffsetMin": null
+   }
+  }
+ ],
+ "meta": {
+  "source": "usgs",
+  "fetchedAt": "2026-10-26T20:00:00.000Z",
+  "stale": false,
+  "count": 9,
+  "window": "week",
+  "minMagnitude": 2.5
+ }
+}

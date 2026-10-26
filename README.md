@@ -1,0 +1,138 @@
+# Terra Watch
+
+A live 3D globe of natural hazards and the history behind them, built for two audiences at once: curious people who want to understand what is happening in plain language, and meteorologists and analysts who want the professional data layers.
+
+> **Not an official warning system.** Terra Watch aggregates and visualizes data published by official monitoring agencies. For safety decisions, follow your local emergency authorities and national warning services.
+
+![Terra Watch, Explorer mode](docs/images/desktop-explorer.jpg)
+
+| Event detail (Explorer)                                     | Event detail (Meteorologist)                                          |
+| ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| ![Explorer detail](docs/images/desktop-detail-explorer.jpg) | ![Meteorologist detail](docs/images/desktop-detail-meteorologist.jpg) |
+
+| Light theme                                   | Mobile                                          |                                                          |
+| --------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------- |
+| ![Light theme](docs/images/desktop-light.jpg) | ![Mobile list](docs/images/mobile-explorer.jpg) | ![Mobile detail](docs/images/mobile-detail-explorer.jpg) |
+
+## Status
+
+| Phase | Scope                                                                                                           | State    |
+| ----- | --------------------------------------------------------------------------------------------------------------- | -------- |
+| 1     | Design system, globe with day and night, cinematic intro, backend gateway, shared schema, live USGS earthquakes | **Done** |
+| 2     | EONET, GDACS, FIRMS, NHC, NWS warnings, SPC reports and outlooks, layer toggles, command palette                | Next     |
+| 3     | PostGIS history, timeline scrubber, histogram, Tornado Alley animation, story mode                              | Planned  |
+| 4     | Meteorologist layers: satellite, radar, wind, isobars, HRRR parameters, soundings, hurricane and seismic tools  | Planned  |
+| 5     | Region insights, saved locations, alerts, export                                                                | Planned  |
+| 6     | Experimental anomaly detector                                                                                   | Stretch  |
+
+### What Phase 1 includes
+
+- A CesiumJS globe with NASA Blue Marble imagery, Sentinel-2 cloudless detail at city scale, real time sun lighting, VIIRS city lights on the night side, a rim glow, and a procedural star field.
+- A cinematic intro that eases in from deep space to your region (estimated from your time zone, so there is no location prompt and nothing leaves the browser). Add `?at=lat,lon` to the URL to open anywhere.
+- Live USGS earthquakes for the past 24 hours, 7 days, or 30 days, refreshed every minute. Markers glow and scale with magnitude, pulse when under an hour old, ripple when strong, fade with age, and cluster when minor. Strong, live, and selected quakes are never hidden by a cluster.
+- Hover cards, click to open, eased camera flights that frame the event in the space left open by the panels.
+- Explorer mode: plain language event cards (energy in TNT, familiar comparisons, felt shaking, why it happens, USGS key points, a Learn popover on magnitude scales).
+- Meteorologist mode: a dense sortable table, a magnitude filter, origin uncertainty, station geometry, focal mechanism with faulting style, and product links.
+- Per source health with graceful fallback: if USGS fails, the last good data stays on screen and is marked as cached.
+- Dark and light themes, keyboard shortcuts, screen reader labels, reduced motion support, a mobile bottom sheet, and adaptive render resolution to hold 60 fps.
+
+## Quick start
+
+Requirements: Node 22 or 24 (LTS recommended, see `.nvmrc`), npm 10 or newer, and a browser with WebGL 2.
+
+```bash
+npm ci
+cp .env.example .env    # optional for Phase 1, every value has a default
+npm run dev             # API on :8787, web on :5173
+```
+
+Open http://localhost:5173.
+
+| Script                | What it does                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `npm run dev`         | Runs the API gateway and the Vite dev server together                               |
+| `npm run build`       | Builds the server (`apps/server/dist`) and the web app (`apps/web/dist`)            |
+| `npm start`           | Starts the built API server                                                         |
+| `npm run check`       | Typecheck, lint, format check, and unit tests                                       |
+| `npm test`            | Unit tests (Vitest) for normalizers, severity mapping, cache, routes, and copy      |
+| `npm run test:e2e`    | Playwright end to end tests (desktop and mobile), with the API mocked from fixtures |
+| `npm run screenshots` | Design review screenshots into `apps/web/e2e/__screenshots__/`                      |
+
+First time Playwright setup: `npx playwright install chromium`.
+
+## Environment variables
+
+Secrets live in `.env` at the repository root, which is git ignored. `.env.example` documents every variable.
+
+| Variable                | Used by | Default                              | Notes                                                                                            |
+| ----------------------- | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `PORT`, `HOST`          | server  | `8787`, `127.0.0.1`                  |                                                                                                  |
+| `CORS_ORIGINS`          | server  | the Vite dev origins                 | Comma separated                                                                                  |
+| `LOG_LEVEL`             | server  | `info`                               | `debug` also logs every request                                                                  |
+| `DATA_USER_AGENT`       | server  | `TerraWatch/0.1 (local development)` | Phase 2: the NWS API requires a contact, for example `TerraWatch/0.1 (contact: you@example.com)` |
+| `FIRMS_MAP_KEY`         | server  | empty                                | Phase 2: free NASA FIRMS key                                                                     |
+| `VITE_CESIUM_ION_TOKEN` | web     | empty                                | Optional, free Cesium ion Community tier (non-commercial) for 3D terrain and Bing imagery        |
+| `VITE_API_BASE`         | web     | `/api`                               | Point the web app at a separately hosted API                                                     |
+
+Everything in Phase 1 works with no keys and no accounts, at no cost.
+
+## Data sources
+
+Phase 1 uses:
+
+| Source                                        | Used for                          | Key | License                                                                        |
+| --------------------------------------------- | --------------------------------- | --- | ------------------------------------------------------------------------------ |
+| USGS Earthquake Hazards Program GeoJSON feeds | Live earthquakes and event detail | No  | Public domain                                                                  |
+| NASA GIBS (Blue Marble, VIIRS Black Marble)   | Base imagery and city lights      | No  | NASA open data                                                                 |
+| EOX Sentinel-2 cloudless 2016                 | High resolution imagery           | No  | CC BY 4.0 (the 2018 and later layers are non-commercial, so they are not used) |
+| CesiumJS                                      | Globe rendering                   | No  | Apache 2.0                                                                     |
+
+Every source planned for later phases was verified live on 2026-10-26: endpoints, keys, rate limits, CORS, and license terms. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), including the action items (which keys to get, which sources changed or are non-commercial).
+
+Attribution for each provider is shown in the app (the info button in the top bar, and the bar at the bottom).
+
+## Architecture
+
+```
+apps/web      React 19 + Vite + Tailwind v4 + Motion + Zustand + TanStack Query
+              CesiumJS driven by an imperative GlobeEngine; React owns only the UI
+apps/server   Fastify gateway: proxy, cache (stale while revalidate), normalize, source health
+packages/shared  Zod schema for every hazard event, severity scale, hazard and source registries
+```
+
+Every upstream event is normalized into one `HazardEvent` shape (id, hazard type, title, times, GeoJSON geometry, anchor point, 0 to 4 severity, magnitude and unit, source, source URL, and hazard specific details). The server validates upstream payloads, the web app validates API responses at the boundary, and both share the same TypeScript types.
+
+Details, decisions, and the plan for later phases: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Visual language and tokens: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+
+## Project structure
+
+```
+terra-watch/
+  apps/
+    server/src/
+      app.ts, index.ts, env.ts
+      lib/            cache.ts (SWR cache), health.ts (source status), http.ts (fetch with timeout and retry)
+      routes/         events.ts, status.ts
+      sources/usgs/   schema.ts, normalize.ts, source.ts, fixtures/, normalize.test.ts
+    web/src/
+      design/         tokens.css (the single source of design tokens), motion.ts
+      globe/          GlobeEngine.ts, imagery.ts, starfield.ts, sprites.ts, camera.ts, layers/EarthquakeLayer.ts
+      components/     ui/ (primitives), chrome/, events/, globe/, layout/
+      data/ state/ lib/
+    web/e2e/          globe.spec.ts, screenshots.spec.ts, fixtures/
+  packages/shared/src/  schema.ts, severity.ts, hazards.ts, sources.ts, text.ts, science/earthquake.ts
+  docs/               ARCHITECTURE.md, DESIGN_SYSTEM.md, DATA_SOURCES.md, images/
+  scripts/            build-zones.mjs, build-e2e-fixtures.ts
+```
+
+## Keyboard
+
+| Keys     | Action                             |
+| -------- | ---------------------------------- |
+| `1`, `2` | Explorer or Meteorologist mode     |
+| `J`, `K` | Next or previous earthquake        |
+| `Esc`    | Close the event panel              |
+| `+`, `-` | Zoom in or out                     |
+| `0`      | Back to your region                |
+| `T`      | Toggle light and dark theme        |
+| Arrows   | Rotate the globe when it has focus |

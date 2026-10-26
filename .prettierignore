@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+package-lock.json
+apps/web/public/cesium
+apps/web/test-results
+apps/web/playwright-report
+**/fixtures/*.json
+apps/web/src/lib/zones.json

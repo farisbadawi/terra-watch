@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#05070d" />
+    <meta
+      name="description"
+      content="Terra Watch: a live 3D globe of earthquakes and natural hazards, built on data from official monitoring agencies."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Terra Watch</title>
+    <script>
+      // Apply the saved theme before first paint so there is no flash.
+      try {
+        var t = localStorage.getItem('terra-watch:theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (_) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Terra Watch needs JavaScript and WebGL to draw the globe.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

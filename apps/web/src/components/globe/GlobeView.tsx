@@ -1,0 +1,132 @@
+import 'cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css';
+import { useEffect, useRef, useState } from 'react';
+import { GlobeEngine, type HoverInfo } from '../../globe/GlobeEngine';
+import { globeController } from '../../globe/controller';
+import { useEarthquakeList } from '../../data/queries';
+import { usePrefersReducedMotion } from '../../lib/hooks';
+import { initialView } from '../../lib/region';
+import { useAppStore } from '../../state/store';
+import { HoverCard } from './HoverCard';
+import { useGlobeInsets } from './useGlobeInsets';
+
+declare global {
+  interface Window {
+    /** Exposed for end to end tests and debugging. */
+    __terra?: GlobeEngine;
+  }
+}
+
+export function GlobeView() {
+  const container = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<GlobeEngine | null>(null);
+  const [hover, setHover] = useState<HoverInfo | null>(null);
+  const fatal = useAppStore((s) => s.globeError);
+
+  const theme = useAppStore((s) => s.theme);
+  const selectedId = useAppStore((s) => s.selectedId);
+  const highlightedId = useAppStore((s) => s.highlightedId);
+  const flyNonce = useAppStore((s) => s.flyNonce);
+  const reducedMotion = usePrefersReducedMotion();
+  const events = useEarthquakeList();
+  const insets = useGlobeInsets();
+
+  // Create the engine once. Later prop changes go through updateOptions.
+  useEffect(() => {
+    const el = container.current;
+    if (!el) return;
+    const {
+      select,
+      setGlobeReady,
+      setIntroDone,
+      setGlobeError,
+      theme: initialTheme,
+    } = useAppStore.getState();
+    let engine: GlobeEngine;
+    try {
+      engine = new GlobeEngine(el, {
+        reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        theme: initialTheme,
+        onSelect: (id) => select(id, { fly: true }),
+        onHover: setHover,
+        onFatal: () => setGlobeError('The globe stopped rendering. Reload the page to try again.'),
+        onReady: () => {
+          setGlobeReady();
+          engine.playIntro(initialView(), setIntroDone);
+        },
+      });
+    } catch (error) {
+      console.error(error);
+      setGlobeError(
+        'This browser could not start WebGL, so the globe is unavailable. The event list still works.',
+      );
+      return;
+    }
+    engineRef.current = engine;
+    globeController.current = engine;
+    window.__terra = engine;
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+      globeController.current = null;
+      delete window.__terra;
+    };
+  }, []);
+
+  useEffect(
+    () => engineRef.current?.updateOptions({ theme, reducedMotion }),
+    [theme, reducedMotion],
+  );
+  useEffect(() => engineRef.current?.setEarthquakes(events), [events]);
+  useEffect(() => engineRef.current?.setSelected(selectedId), [selectedId]);
+  useEffect(() => engineRef.current?.setHighlighted(highlightedId), [highlightedId]);
+  useEffect(() => engineRef.current?.setInsets(insets), [insets]);
+
+  // Fly only for user initiated selections (list clicks, globe clicks, keyboard).
+  useEffect(() => {
+    if (!flyNonce) return;
+    const id = useAppStore.getState().selectedId;
+    const event = id ? events.find((e) => e.id === id) : undefined;
+    if (event) engineRef.current?.flyToEvent(event);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flyNonce]);
+
+  const hoveredEvent =
+    hover?.pick.kind === 'event'
+      ? events.find((e) => e.id === (hover.pick as { id: string }).id)
+      : undefined;
+
+  return (
+    <div className="absolute inset-0">
+      <div className="space-backdrop absolute inset-0 hidden light:block" aria-hidden />
+      <div
+        ref={container}
+        className="absolute inset-0 outline-none"
+        role="application"
+        aria-roledescription="interactive globe"
+        aria-label={`Globe showing ${events.length} earthquakes. Use arrow keys to rotate, plus and minus to zoom. The event list has the same data.`}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          const engine = engineRef.current;
+          if (!engine) return;
+          const nudges: Record<string, 'left' | 'right' | 'up' | 'down'> = {
+            ArrowLeft: 'left',
+            ArrowRight: 'right',
+            ArrowUp: 'up',
+            ArrowDown: 'down',
+          };
+          const axis = nudges[e.key];
+          if (axis) {
+            e.preventDefault();
+            engine.nudge(axis);
+          }
+        }}
+      />
+      {fatal && (
+        <div className="absolute inset-0 grid place-items-center p-6">
+          <p className="glass max-w-sm rounded-lg p-5 text-center text-sm text-ink-2">{fatal}</p>
+        </div>
+      )}
+      <HoverCard hover={hover} event={hoveredEvent} />
+    </div>
+  );
+}

@@ -1,0 +1,381 @@
+{
+ "type": "FeatureCollection",
+ "metadata": {
+  "generated": 1793044262000,
+  "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson",
+  "title": "USGS Magnitude 2.5+ Earthquakes, Past Week",
+  "status": 200,
+  "api": "2.8.2",
+  "count": 9
+ },
+ "bbox": [
+  -179.1733,
+  -62.4088,
+  -2.25,
+  179.9107,
+  72.1141,
+  641.812
+ ],
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 4.5,
+    "place": "74 km SE of Rasht, Tajikistan",
+    "time": 1793038024209,
+    "updated": 1793039372040,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000ttb5",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us7000ttb5.geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 312,
+    "net": "us",
+    "code": "7000ttb5",
+    "ids": ",us7000ttb5,",
+    "sources": ",us,",
+    "types": ",origin,phase-data,",
+    "nst": 35,
+    "dmin": 1.005,
+    "rms": 1,
+    "gap": 152,
+    "magType": "mb",
+    "type": "earthquake",
+    "title": "M 4.5 - 74 km SE of Rasht, Tajikistan"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     71.0764,
+     38.6442,
+     47.345
+    ]
+   },
+   "id": "us7000ttb5"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 2.8,
+    "place": "88 km ENE of McCarthy, Alaska",
+    "time": 1793023374892,
+    "updated": 1793043600040,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/aka2026vfmqfn",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/aka2026vfmqfn.geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "automatic",
+    "tsunami": 0,
+    "sig": 121,
+    "net": "ak",
+    "code": "a2026vfmqfn",
+    "ids": ",us6000u4zs,aka2026vfmqfn,",
+    "sources": ",us,ak,",
+    "types": ",origin,phase-data,",
+    "nst": 46,
+    "dmin": 0.4,
+    "rms": 0.6,
+    "gap": 52,
+    "magType": "ml",
+    "type": "earthquake",
+    "title": "M 2.8 - 88 km ENE of McCarthy, Alaska"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -141.316,
+     61.636,
+     5
+    ]
+   },
+   "id": "aka2026vfmqfn"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 4.4,
+    "place": "18 km E of Kentr\u00ed, Greece",
+    "time": 1793020802823,
+    "updated": 1793043507092,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u4zm",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us6000u4zm.geojson",
+    "felt": 1,
+    "cdi": 2.7,
+    "mmi": null,
+    "alert": null,
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 298,
+    "net": "us",
+    "code": "6000u4zm",
+    "ids": ",us6000u4zm,",
+    "sources": ",us,",
+    "types": ",dyfi,origin,phase-data,",
+    "nst": 50,
+    "dmin": 0.908,
+    "rms": 0.55,
+    "gap": 61,
+    "magType": "mb",
+    "type": "earthquake",
+    "title": "M 4.4 - 18 km E of Kentr\u00ed, Greece"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     25.9536,
+     35.0335,
+     10
+    ]
+   },
+   "id": "us6000u4zm"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 2.5,
+    "place": "4 km SE of Aromas, CA",
+    "time": 1793020233190,
+    "updated": 1793032980468,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/nc75455061",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/nc75455061.geojson",
+    "felt": 6,
+    "cdi": 3.4,
+    "mmi": null,
+    "alert": null,
+    "status": "automatic",
+    "tsunami": 0,
+    "sig": 98,
+    "net": "nc",
+    "code": "75455061",
+    "ids": ",nc75455061,",
+    "sources": ",nc,",
+    "types": ",dyfi,focal-mechanism,nearby-cities,origin,phase-data,",
+    "nst": 64,
+    "dmin": 0.02413,
+    "rms": 0.17,
+    "gap": 49,
+    "magType": "md",
+    "type": "earthquake",
+    "title": "M 2.5 - 4 km SE of Aromas, CA"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -121.605003356934,
+     36.8626670837402,
+     4.82999992370605
+    ]
+   },
+   "id": "nc75455061"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 5.2,
+    "place": "205 km NW of Port-Olry, Vanuatu",
+    "time": 1793016810652,
+    "updated": 1793017859040,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u4zb",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us6000u4zb.geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 416,
+    "net": "us",
+    "code": "6000u4zb",
+    "ids": ",us6000u4zb,",
+    "sources": ",us,",
+    "types": ",moment-tensor,origin,phase-data,",
+    "nst": 45,
+    "dmin": 6.77,
+    "rms": 0.66,
+    "gap": 104,
+    "magType": "mww",
+    "type": "earthquake",
+    "title": "M 5.2 - 205 km NW of Port-Olry, Vanuatu"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     165.6029,
+     -13.8613,
+     10
+    ]
+   },
+   "id": "us6000u4zb"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 6.5,
+    "place": "Bonin Islands, Japan region",
+    "time": 1792894163818,
+    "updated": 1792980948547,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u4r9",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us6000u4r9.geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": 0,
+    "alert": "green",
+    "status": "reviewed",
+    "tsunami": 1,
+    "sig": 650,
+    "net": "us",
+    "code": "6000u4r9",
+    "ids": ",attnfxzn,us6000u4r9,",
+    "sources": ",at,us,",
+    "types": ",impact-link,losspager,moment-tensor,origin,phase-data,shakemap,",
+    "nst": 124,
+    "dmin": 7.706,
+    "rms": 0.8,
+    "gap": 24,
+    "magType": "mww",
+    "type": "earthquake",
+    "title": "M 6.5 - Bonin Islands, Japan region"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.6184,
+     27.7953,
+     492.376
+    ]
+   },
+   "id": "us6000u4r9"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 6.9,
+    "place": "197 km WNW of Port-Olry, Vanuatu",
+    "time": 1792809088641,
+    "updated": 1792895852973,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u4j2",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us6000u4j2.geojson",
+    "felt": 4,
+    "cdi": 4.8,
+    "mmi": 5.051,
+    "alert": "green",
+    "status": "reviewed",
+    "tsunami": 1,
+    "sig": 734,
+    "net": "us",
+    "code": "6000u4j2",
+    "ids": ",us6000u4j2,attne4d5,",
+    "sources": ",us,at,",
+    "types": ",associate,dyfi,ground-failure,impact-link,losspager,origin,phase-data,shakemap,",
+    "nst": 57,
+    "dmin": 6.57,
+    "rms": 0.91,
+    "gap": 42,
+    "magType": "mww",
+    "type": "earthquake",
+    "title": "M 6.9 - 197 km WNW of Port-Olry, Vanuatu"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     165.5455,
+     -14.0558,
+     10
+    ]
+   },
+   "id": "us6000u4j2"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 7,
+    "place": "191 km ENE of Nagqu, China",
+    "time": 1792679620353,
+    "updated": 1792823296586,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u43g",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us6000u43g.geojson",
+    "felt": 8,
+    "cdi": 7.4,
+    "mmi": 8.202,
+    "alert": "orange",
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 1006,
+    "net": "us",
+    "code": "6000u43g",
+    "ids": ",us6000u43g,",
+    "sources": ",us,",
+    "types": ",dyfi,finite-fault,general-text,ground-failure,losspager,moment-tensor,origin,phase-data,shakemap,",
+    "nst": 131,
+    "dmin": 8.956,
+    "rms": 1.01,
+    "gap": 21,
+    "magType": "mww",
+    "type": "earthquake",
+    "title": "M 7.0 - 191 km ENE of Nagqu, China"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     93.7797,
+     32.3805,
+     18
+    ]
+   },
+   "id": "us6000u43g"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 6.3,
+    "place": "197 km NW of Port-Olry, Vanuatu",
+    "time": 1792470038737,
+    "updated": 1792477739943,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u3jl",
+    "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us6000u3jl.geojson",
+    "felt": 1,
+    "cdi": 3.4,
+    "mmi": 4.123,
+    "alert": "green",
+    "status": "reviewed",
+    "tsunami": 1,
+    "sig": 611,
+    "net": "us",
+    "code": "6000u3jl",
+    "ids": ",us6000u3jl,attn6uqd,pt26293000,",
+    "sources": ",us,at,pt,",
+    "types": ",dyfi,ground-failure,impact-link,losspager,moment-tensor,origin,phase-data,shakemap,",
+    "nst": 138,
+    "dmin": 6.641,
+    "rms": 0.81,
+    "gap": 27,
+    "magType": "mww",
+    "type": "earthquake",
+    "title": "M 6.3 - 197 km NW of Port-Olry, Vanuatu"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     165.5892,
+     -13.9906,
+     16
+    ]
+   },
+   "id": "us6000u3jl"
+  }
+ ]
+}

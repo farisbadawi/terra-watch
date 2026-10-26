@@ -1,0 +1,54 @@
+/** Formatting for data readouts. Numbers use tabular figures in the UI (see the .num class). */
+
+/** "just now", "5 min ago", "3 hr ago", "yesterday", "4 days ago". */
+export function relativeTime(iso: string, now = Date.now()): string {
+  const s = (now - Date.parse(iso)) / 1000;
+  if (s < 45) return 'just now';
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
+  if (s < 86_400) return `${Math.round(s / 3600)} hr ago`;
+  const days = Math.round(s / 86_400);
+  return days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
+/** Compact age for dense rows: "4m", "3h", "2d". */
+export function shortAge(iso: string, now = Date.now()): string {
+  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86_400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86_400)}d`;
+}
+
+const localFmt = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export const localTime = (iso: string) => localFmt.format(new Date(iso));
+
+/** "2026-10-26 19:38:04 UTC", the format professionals expect. */
+export function utcTime(iso: string, seconds = true): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  const time = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}${seconds ? `:${pad(d.getUTCSeconds())}` : ''}`;
+  return `${date} ${time} UTC`;
+}
+
+export const magnitude = (m: number | null) => (m == null ? '?' : m.toFixed(1));
+
+export function coordinate(lat: number, lon: number, digits = 2): string {
+  const ns = lat >= 0 ? 'N' : 'S';
+  const ew = lon >= 0 ? 'E' : 'W';
+  return `${Math.abs(lat).toFixed(digits)}°${ns}  ${Math.abs(lon).toFixed(digits)}°${ew}`;
+}
+
+export const integer = (n: number) => Math.round(n).toLocaleString('en-US');
+
+/** Depth without the unit, for table columns whose header carries it. */
+export const depthValue = (km: number): string =>
+  Math.abs(km) < 10 ? km.toFixed(1) : String(Math.round(km));
+
+export const depth = (km: number): string => `${depthValue(km)} km`;
