@@ -64,15 +64,15 @@ First time Playwright setup: `npx playwright install chromium`.
 
 Secrets live in `.env` at the repository root, which is git ignored. `.env.example` documents every variable.
 
-| Variable                | Used by | Default                              | Notes                                                                                            |
-| ----------------------- | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `PORT`, `HOST`          | server  | `8787`, `127.0.0.1`                  |                                                                                                  |
-| `CORS_ORIGINS`          | server  | the Vite dev origins                 | Comma separated                                                                                  |
-| `LOG_LEVEL`             | server  | `info`                               | `debug` also logs every request                                                                  |
-| `DATA_USER_AGENT`       | server  | `TerraWatch/0.1 (local development)` | Phase 2: the NWS API requires a contact, for example `TerraWatch/0.1 (contact: you@example.com)` |
-| `FIRMS_MAP_KEY`         | server  | empty                                | Phase 2: free NASA FIRMS key                                                                     |
-| `VITE_CESIUM_ION_TOKEN` | web     | empty                                | Optional, free Cesium ion Community tier (non-commercial) for 3D terrain and Bing imagery        |
-| `VITE_API_BASE`         | web     | `/api`                               | Point the web app at a separately hosted API                                                     |
+| Variable                | Used by | Default                              | Notes                                                                                                        |
+| ----------------------- | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `PORT`, `HOST`          | server  | `8787`, `127.0.0.1`                  |                                                                                                              |
+| `CORS_ORIGINS`          | server  | the Vite dev origins                 | Comma separated                                                                                              |
+| `LOG_LEVEL`             | server  | `info`                               | `debug` also logs every request                                                                              |
+| `DATA_USER_AGENT`       | server  | `TerraWatch/0.1 (local development)` | Phase 2: the NWS API requires a contact, for example `TerraWatch/0.1 (contact: you@example.com)`             |
+| `FIRMS_MAP_KEY`         | server  | empty                                | Phase 2: free NASA FIRMS key                                                                                 |
+| `VITE_CESIUM_ION_TOKEN` | web     | empty                                | Optional ion terrain and Bing imagery. The free tier is non-commercial, so leave it empty for commercial use |
+| `VITE_API_BASE`         | web     | `/api`                               | Point the web app at a separately hosted API                                                                 |
 
 Everything in Phase 1 works with no keys and no accounts, at no cost.
 
@@ -80,12 +80,12 @@ Everything in Phase 1 works with no keys and no accounts, at no cost.
 
 Phase 1 uses:
 
-| Source                                        | Used for                          | Key | License                                                                        |
-| --------------------------------------------- | --------------------------------- | --- | ------------------------------------------------------------------------------ |
-| USGS Earthquake Hazards Program GeoJSON feeds | Live earthquakes and event detail | No  | Public domain                                                                  |
-| NASA GIBS (Blue Marble, VIIRS Black Marble)   | Base imagery and city lights      | No  | NASA open data                                                                 |
-| EOX Sentinel-2 cloudless 2016                 | High resolution imagery           | No  | CC BY 4.0 (the 2018 and later layers are non-commercial, so they are not used) |
-| CesiumJS                                      | Globe rendering                   | No  | Apache 2.0                                                                     |
+| Source                                        | Used for                          | Key | License                                                                                                          |
+| --------------------------------------------- | --------------------------------- | --- | ---------------------------------------------------------------------------------------------------------------- |
+| USGS Earthquake Hazards Program GeoJSON feeds | Live earthquakes and event detail | No  | Public domain                                                                                                    |
+| NASA GIBS (Blue Marble, VIIRS Black Marble)   | Base imagery and city lights      | No  | NASA open data                                                                                                   |
+| EOxCloudless 2016 (Sentinel-2) by EOX         | High resolution imagery           | No  | CC BY 4.0. Commercial apps may use the free endpoint under fair use with no SLA; later years need a paid license |
+| CesiumJS                                      | Globe rendering                   | No  | Apache 2.0                                                                                                       |
 
 Terra Watch is built to be usable commercially: only sources that allow commercial use are registered, and a unit test enforces it. The policy and the replacements for non-commercial sources are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md#commercial-use-policy-decided-2026-10-26).
 
