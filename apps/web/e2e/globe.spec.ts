@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { detailPanel, fixtures, mockApi, runCommand, strongestQuake, waitForGlobe } from './support';
+import {
+  detailPanel,
+  fixtures,
+  mockApi,
+  runCommand,
+  strongestQuake,
+  waitForGlobe,
+} from './support';
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page, { offlineImagery: true });
@@ -10,7 +17,10 @@ test('loads the globe with every hazard and the disclaimer', async ({ page }) =>
   await expect(page.getByRole('application', { name: /Globe showing \d+ events/ })).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
   await expect(page.locator('[data-event-id]').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /Earthquakes/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Earthquakes/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByText('Not an official warning system.')).toBeVisible();
 });
 
@@ -29,7 +39,9 @@ test('opens an earthquake by clicking its marker on the globe', async ({ page, i
   await expect(panel).toBeHidden();
 });
 
-test('finds an earthquake with the command palette and switches to Meteorologist detail', async ({ page }) => {
+test('finds an earthquake with the command palette and switches to Meteorologist detail', async ({
+  page,
+}) => {
   await runCommand(page, 'Nagqu');
   await expect(page.getByRole('heading', { name: strongestQuake.title })).toBeVisible();
   await expect(page.getByText('What happened')).toBeVisible();
@@ -71,9 +83,9 @@ test('shows a cyclone with its track and intensity', async ({ page }) => {
 test('the palette searches places', async ({ page }) => {
   await page.keyboard.press('/');
   await page.getByRole('combobox').fill('tokyo');
-  await expect(page.getByRole('group', { name: 'Places' }).getByRole('option').first()).toContainText(
-    fixtures.geocode.places[0]!.name,
-  );
+  await expect(
+    page.getByRole('group', { name: 'Places' }).getByRole('option').first(),
+  ).toContainText(fixtures.geocode.places[0]!.name);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('combobox')).toBeHidden();
 });

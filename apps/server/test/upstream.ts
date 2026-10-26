@@ -12,7 +12,10 @@ const fx = (p: string) => readFileSync(new URL(`../src/sources/${p}`, import.met
 export function upstream(down: RegExp | null = null) {
   const routes: Array<[RegExp, () => string]> = [
     [/earthquake\.usgs\.gov\/.*\/summary\//, () => fx('usgs/fixtures/feed-sample.json')],
-    [/earthquake\.usgs\.gov\/.*\/detail\/us6000u43g/, () => fx('usgs/fixtures/detail-us6000u43g.json')],
+    [
+      /earthquake\.usgs\.gov\/.*\/detail\/us6000u43g/,
+      () => fx('usgs/fixtures/detail-us6000u43g.json'),
+    ],
     [/eonet\.gsfc\.nasa\.gov/, () => fx('eonet/fixtures/events.json')],
     [/gdacsapi\/api\/events/, () => fx('gdacs/fixtures/events.json')],
     [/gdacsapi\/api\/polygons/, () => fx('gdacs/fixtures/tc-geometry.json')],

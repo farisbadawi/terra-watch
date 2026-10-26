@@ -14,7 +14,9 @@ export const fixtures = { events, detail, live, fires, outlook, mesoscale, geoco
 export const RECORDED_AT = new Date(live.meta.fetchedAt);
 
 /** The strongest earthquake in the fixtures (the M7.0 on the Tibetan Plateau). */
-export const strongestQuake = [...events.events].sort((a, b) => (b.magnitude ?? 0) - (a.magnitude ?? 0))[0]!;
+export const strongestQuake = [...events.events].sort(
+  (a, b) => (b.magnitude ?? 0) - (a.magnitude ?? 0),
+)[0]!;
 
 const ROUTES: Record<string, unknown> = {
   '/api/events': events,
@@ -29,11 +31,18 @@ const ROUTES: Record<string, unknown> = {
  * Serves the whole API from fixtures and pins the clock to the recording.
  * `down` makes matching API paths answer 502. Optionally blocks imagery so tests are fully offline.
  */
-export async function mockApi(page: Page, { offlineImagery = false, down = null as RegExp | null } = {}) {
+export async function mockApi(
+  page: Page,
+  { offlineImagery = false, down = null as RegExp | null } = {},
+) {
   await page.clock.setFixedTime(RECORDED_AT);
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (down?.test(path)) return route.fulfill({ status: 502, json: { error: 'Upstream is temporarily unavailable.' } });
+    if (down?.test(path))
+      return route.fulfill({
+        status: 502,
+        json: { error: 'Upstream is temporarily unavailable.' },
+      });
     if (path === '/api/geocode') return route.fulfill({ json: geocode });
     if (path.startsWith('/api/events/') && path !== '/api/events/live') {
       const id = decodeURIComponent(path.split('/').pop() ?? '');
@@ -42,7 +51,9 @@ export async function mockApi(page: Page, { offlineImagery = false, down = null 
         : route.fulfill({ status: 404, json: { error: 'Not found' } });
     }
     const body = ROUTES[path];
-    return body ? route.fulfill({ json: body }) : route.fulfill({ status: 404, json: { error: 'Not found' } });
+    return body
+      ? route.fulfill({ json: body })
+      : route.fulfill({ status: 404, json: { error: 'Not found' } });
   });
   if (offlineImagery) {
     await page.route(/gibs\.earthdata\.nasa\.gov|tiles\.maps\.eox\.at/, (route) => route.abort());

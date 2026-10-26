@@ -8,18 +8,24 @@ import { loadEnv } from '../apps/server/src/env';
 import { E2E_NOW, upstream } from '../apps/server/test/upstream';
 
 const out = (name: string, data: unknown) =>
-  writeFileSync(new URL(`../apps/web/e2e/fixtures/${name}`, import.meta.url), JSON.stringify(data) + '\n');
+  writeFileSync(
+    new URL(`../apps/web/e2e/fixtures/${name}`, import.meta.url),
+    JSON.stringify(data) + '\n',
+  );
 
 const env = loadEnv({ LOG_LEVEL: 'silent', CACHE_DIR: '' });
 const app = await buildApp({ env, fetch: upstream(), now: () => E2E_NOW, logger: false });
 
 async function get(path: string) {
   const res = await app.inject(path);
-  if (res.statusCode !== 200) throw new Error(`${path} answered ${res.statusCode}: ${res.body.slice(0, 200)}`);
+  if (res.statusCode !== 200)
+    throw new Error(`${path} answered ${res.statusCode}: ${res.body.slice(0, 200)}`);
   return res.json() as unknown;
 }
 
-const quakes = (await get('/api/events?hazard=earthquake&window=week&minMagnitude=2.5')) as { events: unknown[] };
+const quakes = (await get('/api/events?hazard=earthquake&window=week&minMagnitude=2.5')) as {
+  events: unknown[];
+};
 const live = (await get('/api/events/live?window=week')) as { events: Array<{ severity: number }> };
 
 // The recorded tornado warning ended hours before E2E_NOW, so the server rightly drops it. Record it
@@ -30,7 +36,9 @@ const earlyLive = (await early.inject('/api/events/live?window=week')).json() as
   events: Array<{ severity: number; details: { kind: string; event?: string } }>;
 };
 await early.close();
-const warning = earlyLive.events.find((e) => e.details.kind === 'alert' && e.details.event === 'Tornado Warning');
+const warning = earlyLive.events.find(
+  (e) => e.details.kind === 'alert' && e.details.event === 'Tornado Warning',
+);
 if (!warning) throw new Error('The recorded alerts no longer include a tornado warning');
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const shift = (value: unknown): unknown =>
@@ -53,4 +61,6 @@ out('geocode-tokyo.json', await get('/api/geocode?q=tokyo'));
 // Last, so every source above has reported in.
 out('status.json', await get('/api/status'));
 await app.close();
-console.log(`Wrote ${quakes.events.length} earthquakes and ${live.events.length} live events at ${new Date(E2E_NOW).toISOString()}`);
+console.log(
+  `Wrote ${quakes.events.length} earthquakes and ${live.events.length} live events at ${new Date(E2E_NOW).toISOString()}`,
+);
