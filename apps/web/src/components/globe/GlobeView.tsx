@@ -2,7 +2,8 @@ import 'cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css';
 import { useEffect, useRef, useState } from 'react';
 import { GlobeEngine, type HoverInfo } from '../../globe/GlobeEngine';
 import { globeController } from '../../globe/controller';
-import { useEarthquakeList } from '../../data/queries';
+import { useAllEvents, useFires, useMesoscale, useSpcOutlook } from '../../data/queries';
+import { moduleForConcept } from '../../learn/registry';
 import { usePrefersReducedMotion } from '../../lib/hooks';
 import { initialView } from '../../lib/region';
 import { useAppStore } from '../../state/store';
@@ -27,7 +28,12 @@ export function GlobeView() {
   const highlightedId = useAppStore((s) => s.highlightedId);
   const flyNonce = useAppStore((s) => s.flyNonce);
   const reducedMotion = usePrefersReducedMotion();
-  const events = useEarthquakeList();
+  const events = useAllEvents();
+  const layers = useAppStore((s) => s.layers);
+  const mode = useAppStore((s) => s.mode);
+  const fires = useFires(layers.groups.fires && layers.detections);
+  const outlook = useSpcOutlook(layers.outlook);
+  const mesoscale = useMesoscale(layers.mesoscale);
   const insets = useGlobeInsets();
 
   // Create the engine once. Later prop changes go through updateOptions.
@@ -36,6 +42,8 @@ export function GlobeView() {
     if (!el) return;
     const {
       select,
+      setView,
+      openLearn,
       setGlobeReady,
       setIntroDone,
       setGlobeError,
@@ -48,6 +56,11 @@ export function GlobeView() {
         theme: initialTheme,
         onSelect: (id) => select(id, { fly: true }),
         onHover: setHover,
+        onViewChange: setView,
+        onOutlook: (pick) => {
+          const def = moduleForConcept(pick.category === 'cig' ? 'cig' : 'spc-risk');
+          if (def) openLearn(def.id, pick.label);
+        },
         onFatal: () => setGlobeError('The globe stopped rendering. Reload the page to try again.'),
         onReady: () => {
           setGlobeReady();
@@ -76,7 +89,12 @@ export function GlobeView() {
     () => engineRef.current?.updateOptions({ theme, reducedMotion }),
     [theme, reducedMotion],
   );
-  useEffect(() => engineRef.current?.setEarthquakes(events), [events]);
+  useEffect(() => engineRef.current?.setEvents(events), [events]);
+  useEffect(() => engineRef.current?.setVisibility(layers), [layers]);
+  useEffect(() => engineRef.current?.setMode(mode), [mode]);
+  useEffect(() => engineRef.current?.setFires(fires.data ?? null), [fires.data]);
+  useEffect(() => engineRef.current?.setOutlook(outlook.data ?? null), [outlook.data]);
+  useEffect(() => engineRef.current?.setMesoscale(mesoscale.data ?? null), [mesoscale.data]);
   useEffect(() => engineRef.current?.setSelected(selectedId), [selectedId]);
   useEffect(() => engineRef.current?.setHighlighted(highlightedId), [highlightedId]);
   useEffect(() => engineRef.current?.setInsets(insets), [insets]);
@@ -126,7 +144,7 @@ export function GlobeView() {
           <p className="glass max-w-sm rounded-lg p-5 text-center text-sm text-ink-2">{fatal}</p>
         </div>
       )}
-      <HoverCard hover={hover} event={hoveredEvent} />
+      <HoverCard hover={hover} event={hoveredEvent} fires={fires.data ?? null} />
     </div>
   );
 }

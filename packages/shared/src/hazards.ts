@@ -44,7 +44,17 @@ export interface HazardMeta {
   /** Name of the CSS custom property that holds the signature color, e.g. `--color-hazard-earthquake`. */
   colorToken: string;
   /** Glyph id, so identity never relies on color alone. */
-  glyph: 'ring' | 'diamond' | 'triangle' | 'spiral' | 'bolt' | 'drop' | 'wave' | 'square' | 'dot';
+  glyph:
+    | 'ring'
+    | 'diamond'
+    | 'triangle'
+    | 'funnel'
+    | 'spiral'
+    | 'bolt'
+    | 'drop'
+    | 'wave'
+    | 'square'
+    | 'dot';
 }
 
 const meta = (
@@ -60,12 +70,12 @@ export const HAZARDS: Record<HazardType, HazardMeta> = {
   earthquake: meta('earthquake', 'Earthquake', 'Earthquakes', 'earthquakes', 'earthquake', 'ring'),
   wildfire: meta('wildfire', 'Wildfire', 'Wildfires', 'fires', 'wildfire', 'diamond'),
   volcano: meta('volcano', 'Volcano', 'Volcanoes', 'volcanoes', 'volcano', 'triangle'),
-  tornado: meta('tornado', 'Tornado', 'Tornadoes', 'tornadoes', 'tornado', 'bolt'),
+  tornado: meta('tornado', 'Tornado', 'Tornadoes', 'tornadoes', 'tornado', 'funnel'),
   'severe-storm': meta(
     'severe-storm',
     'Severe storm',
     'Severe storms',
-    'storms',
+    'tornadoes',
     'tornado',
     'bolt',
   ),

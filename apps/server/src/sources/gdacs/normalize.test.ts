@@ -34,8 +34,8 @@ describe('GDACS events (real sample)', () => {
     const fire = normalized.find((e) => e.hazardType === 'wildfire');
     if (!fire || !isNaturalEvent(fire)) throw new Error('expected wildfire');
     expect(fire.magnitudeUnit).toBe('ha');
-    // About 5,800 ha is over 10,000 acres.
-    expect(fire.severity).toBe(3);
+    // About 5,800 ha (14,000 acres) of a green alert fire is Moderate, not High.
+    expect(fire.severity).toBe(2);
   });
 
   it('cleans up storm names', () => {

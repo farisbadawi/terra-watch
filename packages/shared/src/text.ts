@@ -55,3 +55,17 @@ export function htmlListItems(html: string): string[] {
 
 export const capitalize = (text: string): string =>
   text.length ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+
+/**
+ * Bulletins from the NWS are hard wrapped at about 70 characters. Joins the
+ * lines of each paragraph back together, keeping blank lines between
+ * paragraphs and line breaks before list markers.
+ */
+export function reflow(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n+/)
+    .map((p) => p.trim().replace(/[ \t]*\n[ \t]*(?![*-] )/g, ' '))
+    .filter(Boolean)
+    .join('\n\n');
+}

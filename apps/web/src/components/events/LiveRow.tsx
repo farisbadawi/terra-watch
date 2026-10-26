@@ -1,10 +1,12 @@
-import type { EarthquakeEvent } from '@terra/shared';
+import { HAZARDS, type HazardEvent } from '@terra/shared';
 import { memo } from 'react';
-import { depth, depthValue, magnitude, relativeTime, shortAge, utcTime } from '../../lib/format';
+import { shortAge, utcTime } from '../../lib/format';
+import { chipFor, subtitleFor } from '../../lib/hazardFormat';
 import { cn } from '../ui/cn';
+import { HazardGlyph } from '../ui/HazardGlyph';
 
-interface EventRowProps {
-  event: EarthquakeEvent;
+interface LiveRowProps {
+  event: HazardEvent;
   dense: boolean;
   selected: boolean;
   now: number;
@@ -13,25 +15,8 @@ interface EventRowProps {
   tabIndex: number;
 }
 
-/** Magnitude chip: tinted by severity so strong events stand out, number always readable. */
-function MagChip({ event, dense }: { event: EarthquakeEvent; dense: boolean }) {
-  return (
-    <span
-      className={cn(
-        'num relative flex shrink-0 items-center justify-center rounded-sm font-semibold text-ink',
-        dense ? 'h-6 w-10 text-xs' : 'h-9 w-11 text-sm',
-      )}
-      style={{
-        background: `color-mix(in oklab, var(--color-severity-${event.severity}) ${event.severity >= 2 ? 34 : 18}%, transparent)`,
-        boxShadow: `inset 0 0 0 1px color-mix(in oklab, var(--color-severity-${event.severity}) 45%, transparent)`,
-      }}
-    >
-      {magnitude(event.magnitude)}
-    </span>
-  );
-}
-
-export const EventRow = memo(function EventRow({
+/** One list row for any hazard: a severity tinted badge, the hazard glyph, title, and context. */
+export const LiveRow = memo(function LiveRow({
   event,
   dense,
   selected,
@@ -39,8 +24,13 @@ export const EventRow = memo(function EventRow({
   onSelect,
   onHover,
   tabIndex,
-}: EventRowProps) {
-  const live = now - Date.parse(event.startTime) < 3_600_000;
+}: LiveRowProps) {
+  const chip = chipFor(event);
+  const meta = HAZARDS[event.hazardType];
+  const live =
+    now - Date.parse(event.startTime) < 3_600_000 ||
+    event.details.kind === 'alert' ||
+    event.details.kind === 'cyclone';
   return (
     <button
       type="button"
@@ -61,13 +51,23 @@ export const EventRow = memo(function EventRow({
       {selected && (
         <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent" aria-hidden />
       )}
-      <MagChip event={event} dense={dense} />
+      <span
+        aria-label={chip.label}
+        className={cn(
+          'num relative flex shrink-0 items-center justify-center rounded-sm font-semibold text-ink',
+          dense ? 'h-6 w-11 text-xs' : 'h-9 w-12 text-sm',
+        )}
+        style={{
+          background: `color-mix(in oklab, var(--color-severity-${event.severity}) ${event.severity >= 2 ? 34 : 18}%, transparent)`,
+          boxShadow: `inset 0 0 0 1px color-mix(in oklab, var(--color-severity-${event.severity}) 45%, transparent)`,
+        }}
+      >
+        {chip.text}
+      </span>
       {dense ? (
         <>
+          <HazardGlyph glyph={meta.glyph} color={`var(${meta.colorToken})`} className="size-3.5" />
           <span className="min-w-0 flex-1 truncate text-sm text-ink">{event.title}</span>
-          <span className="num w-10 shrink-0 text-right text-xs text-ink-3">
-            {depthValue(event.details.depthKm)}
-          </span>
           <span
             className="num w-11 shrink-0 text-right text-xs text-ink-2"
             title={utcTime(event.startTime)}
@@ -81,17 +81,21 @@ export const EventRow = memo(function EventRow({
       ) : (
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
+            <HazardGlyph
+              glyph={meta.glyph}
+              color={`var(${meta.colorToken})`}
+              className="size-3.5"
+            />
             <span className="truncate text-sm font-medium text-ink">{event.title}</span>
             {live && (
               <span
                 className="size-1.5 shrink-0 animate-pulse-dot rounded-full bg-accent"
-                aria-label="In the last hour"
+                aria-label="Ongoing or recent"
               />
             )}
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-3 tabular-nums">
-            {relativeTime(event.startTime, now)} · {depth(event.details.depthKm)} deep
-            {event.details.felt ? ` · felt by ${event.details.felt.toLocaleString('en-US')}` : ''}
+            {subtitleFor(event, now)}
           </span>
         </span>
       )}

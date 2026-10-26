@@ -1,8 +1,17 @@
-import { isEarthquake, type EarthquakeEvent } from '@terra/shared';
+import { isEarthquake, type EarthquakeEvent, type HazardEvent } from '@terra/shared';
 import { keepPreviousData, QueryClient, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useAppStore } from '../state/store';
-import { fetchEarthquakes, fetchEventDetail, fetchStatus } from './api';
+import {
+  fetchEarthquakes,
+  fetchEventDetail,
+  fetchFires,
+  fetchLiveEvents,
+  fetchMesoscale,
+  fetchPlaces,
+  fetchSpcOutlook,
+  fetchStatus,
+} from './api';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,23 +39,82 @@ export function useEarthquakes() {
 
 export function useEarthquakeList(): EarthquakeEvent[] {
   const { data } = useEarthquakes();
-  return useMemo(
-    () => (data?.events ?? []).filter(isEarthquake),
-    [data],
-  );
+  return useMemo(() => (data?.events ?? []).filter(isEarthquake), [data]);
 }
 
-export function useSelectedEvent(): EarthquakeEvent | null {
+/** Every non earthquake hazard (cyclones, alerts, fires, floods, volcanoes, storm reports). */
+export function useLiveEvents() {
+  const liveWindow = useAppStore((s) => s.liveWindow);
+  return useQuery({
+    queryKey: ['events', 'live', liveWindow],
+    queryFn: ({ signal }) => fetchLiveEvents(liveWindow, signal),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Earthquakes and everything else, as one list. */
+export function useAllEvents(): HazardEvent[] {
+  const quakes = useEarthquakeList();
+  const { data } = useLiveEvents();
+  return useMemo(() => [...quakes, ...(data?.events ?? [])], [quakes, data]);
+}
+
+export function useSelectedEvent(): HazardEvent | null {
   const id = useAppStore((s) => s.selectedId);
-  const events = useEarthquakeList();
-  const detail = useEventDetail(id);
+  const events = useAllEvents();
+  const detail = useEventDetail(id?.startsWith('usgs:') ? id : null);
   return useMemo(() => {
     if (!id) return null;
-    const fromList = events.find((e) => e.id === id);
-    if (fromList) return fromList;
-    const fromDetail = detail.data?.event;
-    return fromDetail && isEarthquake(fromDetail) ? fromDetail : null;
+    return events.find((e) => e.id === id) ?? detail.data?.event ?? null;
   }, [id, events, detail.data]);
+}
+
+/** Satellite fire detections: binned for the planet, raw for the region in view when zoomed in. */
+export function useFires(enabled: boolean) {
+  const view = useAppStore((s) => s.view);
+  const bbox = view && view.height < 1_800_000 ? view.bbox : null;
+  const key = bbox ? bbox.map((n) => n.toFixed(1)).join(',') : 'planet';
+  return useQuery({
+    queryKey: ['fires', key],
+    queryFn: ({ signal }) => fetchFires(bbox, signal),
+    enabled,
+    refetchInterval: 15 * 60_000,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSpcOutlook(enabled: boolean, day: 1 | 2 = 1) {
+  return useQuery({
+    queryKey: ['spc-outlook', day],
+    queryFn: ({ signal }) => fetchSpcOutlook(day, signal),
+    enabled,
+    refetchInterval: 5 * 60_000,
+    staleTime: 2 * 60_000,
+  });
+}
+
+export function useMesoscale(enabled: boolean) {
+  return useQuery({
+    queryKey: ['mesoscale'],
+    queryFn: ({ signal }) => fetchMesoscale(signal),
+    enabled,
+    refetchInterval: 3 * 60_000,
+    staleTime: 60_000,
+  });
+}
+
+export function usePlaces(q: string) {
+  const query = q.trim();
+  return useQuery({
+    queryKey: ['places', query.toLowerCase()],
+    queryFn: ({ signal }) => fetchPlaces(query, signal),
+    enabled: query.length >= 2,
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useEventDetail(id: string | null) {

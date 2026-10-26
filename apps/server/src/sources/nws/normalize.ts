@@ -4,6 +4,7 @@ import {
   type AlertEvent,
   type AreaGeometry,
   type HazardType,
+  reflow,
 } from '@terra/shared';
 import { z } from 'zod';
 import { areaAnchor, asArea, simplifyArea } from '../../lib/geo';
@@ -142,8 +143,8 @@ export function normalizeNwsAlert(
       alertType,
       event: p.event,
       headline: p.headline ? tidyDashes(p.headline) : null,
-      description: tidyDashes((p.description ?? '').trim()),
-      instruction: p.instruction ? tidyDashes(p.instruction.trim()) : null,
+      description: tidyDashes(reflow(p.description ?? '')),
+      instruction: p.instruction ? tidyDashes(reflow(p.instruction)) : null,
       areaDesc: p.areaDesc,
       sender: p.senderName,
       expires: toIso(p.expires)!,

@@ -138,11 +138,14 @@ export function stormReportSeverity(report: {
   return (report.windMph ?? 0) >= 75 ? 2 : 1;
 }
 
-/** Wildfire size in acres (EONET reports acres for some fires). */
+/**
+ * Wildfire size in acres. Most fires are small; only very large fires rate
+ * High (50,000 acres) or Extreme (megafires, 250,000 acres and more).
+ */
 export function wildfireSeverity(acres: number | null): Severity {
   if (acres == null) return 1;
-  if (acres >= 100_000) return 4;
-  if (acres >= 10_000) return 3;
-  if (acres >= 1_000) return 2;
+  if (acres >= 250_000) return 4;
+  if (acres >= 50_000) return 3;
+  if (acres >= 5_000) return 2;
   return 1;
 }

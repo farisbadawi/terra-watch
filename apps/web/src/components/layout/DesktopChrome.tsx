@@ -3,11 +3,12 @@ import { intro, spring } from '../../design/motion';
 import { usePrefersReducedMotion } from '../../lib/hooks';
 import { useAppStore } from '../../state/store';
 import { AttributionBar } from '../chrome/AttributionBar';
+import { EmergencyBanner } from '../chrome/EmergencyBanner';
 import { GlobeControls } from '../chrome/GlobeControls';
 import { Legend } from '../chrome/Legend';
 import { TopBar } from '../chrome/TopBar';
 import { DetailPanelContent } from '../events/DetailPanelContent';
-import { EventList } from '../events/EventList';
+import { LivePanel } from '../events/LivePanel';
 import { LAYOUT } from '../globe/useGlobeInsets';
 
 export function DesktopChrome() {
@@ -19,15 +20,25 @@ export function DesktopChrome() {
     <>
       <TopBar />
 
+      <div
+        className="pointer-events-none absolute top-[72px] z-20 flex justify-center"
+        style={{
+          left: LAYOUT.listWidth + LAYOUT.gutter * 2,
+          right: detailOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : LAYOUT.gutter,
+        }}
+      >
+        <EmergencyBanner />
+      </div>
+
       <motion.aside
-        aria-label="Live earthquakes"
+        aria-label="Live events"
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ ...spring.panel, delay: delay(1) }}
         className="glass absolute top-[72px] bottom-[60px] left-gutter z-10 flex flex-col overflow-hidden rounded-xl"
         style={{ width: LAYOUT.listWidth }}
       >
-        <EventList className="flex-1" />
+        <LivePanel className="flex-1" />
       </motion.aside>
 
       <AnimatePresence>

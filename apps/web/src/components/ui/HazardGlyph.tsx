@@ -32,6 +32,14 @@ export function HazardGlyph({
       {glyph === 'triangle' && (
         <path d="M8 2.8 13.6 12.8H2.4Z" {...common} fill={color} fillOpacity={0.25} />
       )}
+      {glyph === 'funnel' && (
+        <path
+          d="M2.5 3h11L10 7.5 8.8 11.5 8 14l-.8-2.5L6 7.5Z"
+          {...common}
+          fill={color}
+          fillOpacity={0.3}
+        />
+      )}
       {glyph === 'bolt' && (
         <path d="M9.2 2 4.5 9h3.3L6.8 14l4.7-7H8.2Z" {...common} fill={color} fillOpacity={0.3} />
       )}

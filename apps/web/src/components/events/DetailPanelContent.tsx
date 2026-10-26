@@ -1,7 +1,7 @@
 import { useEventDetail, useSelectedEvent } from '../../data/queries';
 import { useAppStore } from '../../state/store';
 import { Skeleton } from '../ui/Skeleton';
-import { EventDetail } from './EventDetail';
+import { EventDetail } from './detail/EventDetail';
 
 /** Resolves the selection to an event (from the list, or fetched on its own) and renders it. */
 export function DetailPanelContent() {

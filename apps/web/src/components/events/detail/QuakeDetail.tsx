@@ -1,23 +1,12 @@
 import {
   earthquakeScience as science,
-  HAZARDS,
-  SEVERITY_DESCRIPTIONS,
   type EarthquakeEvent,
   type EarthquakeExtras,
 } from '@terra/shared';
-import { ArrowUpRight, BookOpen, Waves, X } from 'lucide-react';
+import { BookOpen, Waves } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEventDetail } from '../../data/queries';
-import {
-  coordinate,
-  depth,
-  integer,
-  localTime,
-  magnitude,
-  relativeTime,
-  utcTime,
-} from '../../lib/format';
-import { useNow } from '../../lib/hooks';
+import { useEventDetail } from '../../../data/queries';
+import { coordinate, depth, integer, magnitude, utcTime } from '../../../lib/format';
 import {
   FAULT_COPY,
   faultStyle,
@@ -25,44 +14,26 @@ import {
   magTypeDescription,
   PAGER_COPY,
   placePhrase,
-} from '../../lib/quakeCopy';
-import { useAppStore } from '../../state/store';
-import { cn } from '../ui/cn';
-import { HazardGlyph } from '../ui/HazardGlyph';
-import { IconButton } from '../ui/IconButton';
-import { Popover } from '../ui/Popover';
-import { SeverityMeter } from '../ui/SeverityMeter';
-import { Skeleton } from '../ui/Skeleton';
+} from '../../../lib/quakeCopy';
+import { useAppStore } from '../../../state/store';
+import { cn } from '../../ui/cn';
+import { Popover } from '../../ui/Popover';
+import { Skeleton } from '../../ui/Skeleton';
+import { DetailShell, Fact, LearnLinks, ProductLink, Section } from './parts';
 
-export function EventDetail({ event, onClose }: { event: EarthquakeEvent; onClose: () => void }) {
+export function QuakeDetail({ event, onClose }: { event: EarthquakeEvent; onClose: () => void }) {
   const mode = useAppStore((s) => s.mode);
   const detail = useEventDetail(event.id);
   const extras = detail.data?.extras ?? null;
-  const now = useNow();
-  const meta = HAZARDS.earthquake;
   const d = event.details;
+  const intensity = d.mmi ?? d.cdi;
 
   return (
-    <article aria-labelledby="event-title" className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center justify-between gap-2 px-5 pt-4">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-raised py-1 pr-2.5 pl-2 text-xs font-medium text-ink-2 shadow-hairline">
-          <HazardGlyph glyph={meta.glyph} color={`var(${meta.colorToken})`} className="size-3.5" />
-          {meta.label}
-        </span>
-        <IconButton label="Close" shortcut="Esc" onClick={onClose} size="sm" tooltipSide="left">
-          <X className="size-4" />
-        </IconButton>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-5">
-        <h2 id="event-title" className="text-lg font-semibold tracking-tight text-balance text-ink">
-          {event.title}
-        </h2>
-        <p className="num mt-1 text-xs text-ink-3">
-          {relativeTime(event.startTime, now)} ·{' '}
-          {mode === 'meteorologist' ? utcTime(event.startTime) : localTime(event.startTime)}
-        </p>
-
+    <DetailShell
+      event={event}
+      onClose={onClose}
+      source={{ label: 'USGS Earthquake Hazards Program', linkLabel: 'View on USGS' }}
+      hero={
         <div className="mt-5 flex items-end gap-5">
           <div>
             <p className="label">Magnitude</p>
@@ -78,34 +49,36 @@ export function EventDetail({ event, onClose }: { event: EarthquakeEvent; onClos
             <p className="num mt-1 text-xl font-medium text-ink">{depth(d.depthKm)}</p>
           </div>
         </div>
-        <div className="mt-3">
-          <SeverityMeter severity={event.severity} />
-        </div>
-        <p className="mt-1.5 text-xs text-ink-3">{SEVERITY_DESCRIPTIONS[event.severity]}</p>
-
-        {d.alert && <PagerBanner alert={d.alert} />}
-        {d.tsunamiFlag && <TsunamiNote />}
-
-        {mode === 'explorer' ? (
-          <ExplorerBody event={event} extras={extras} loading={detail.isPending} />
-        ) : (
-          <ProBody event={event} extras={extras} loading={detail.isPending} />
-        )}
-
-        <footer className="hairline-t mt-6 flex flex-wrap items-center justify-between gap-2 pt-4 text-xs text-ink-3">
-          <span>Source: USGS Earthquake Hazards Program</span>
-          <a
-            href={event.sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-ink-2 transition-colors hover:text-accent-text"
-          >
-            View on USGS
-            <ArrowUpRight className="size-3.5" aria-hidden />
-          </a>
-        </footer>
-      </div>
-    </article>
+      }
+    >
+      {d.alert && <PagerBanner alert={d.alert} />}
+      {d.tsunamiFlag && <TsunamiNote />}
+      {mode === 'explorer' ? (
+        <ExplorerBody event={event} extras={extras} loading={detail.isPending} />
+      ) : (
+        <ProBody event={event} extras={extras} loading={detail.isPending} />
+      )}
+      <LearnLinks
+        items={[
+          {
+            concept: 'magnitude',
+            focus: magnitude(event.magnitude),
+            label: 'Magnitude vs intensity',
+          },
+          ...(intensity != null
+            ? [
+                {
+                  concept: 'mmi' as const,
+                  focus: String(Math.round(intensity)),
+                  label: `Shaking level ${science.toRoman(intensity)}`,
+                },
+              ]
+            : []),
+          { concept: 'plate-boundaries', label: 'Why the plates move' },
+          ...(d.tsunamiFlag ? [{ concept: 'tsunami' as const, label: 'How tsunamis travel' }] : []),
+        ]}
+      />
+    </DetailShell>
   );
 }
 
@@ -161,26 +134,6 @@ function TsunamiNote() {
         and local authorities for official alerts.
       </span>
     </div>
-  );
-}
-
-function Section({
-  title,
-  children,
-  aside,
-}: {
-  title: string;
-  children: ReactNode;
-  aside?: ReactNode;
-}) {
-  return (
-    <section className="mt-6">
-      <div className="flex items-center justify-between">
-        <h3 className="label">{title}</h3>
-        {aside}
-      </div>
-      <div className="mt-2 text-sm leading-relaxed text-ink-2">{children}</div>
-    </section>
   );
 }
 
@@ -402,32 +355,6 @@ function ProBody({
         )}
       </Section>
     </>
-  );
-}
-
-function ProductLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-0.5 font-medium text-ink-2 hover:text-accent-text"
-    >
-      {children}
-      <ArrowUpRight className="size-3" aria-hidden />
-    </a>
-  );
-}
-
-function Fact({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
-  return (
-    <div className="rounded-md bg-surface-raised px-3 py-2.5 shadow-hairline">
-      <p className="label">{label}</p>
-      <p className="num mt-1 text-md font-semibold text-ink">
-        {value}
-        {hint && <span className="ml-1 font-sans text-xs font-normal text-ink-3">{hint}</span>}
-      </p>
-    </div>
   );
 }
 

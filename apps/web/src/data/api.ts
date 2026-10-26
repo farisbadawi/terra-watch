@@ -1,10 +1,20 @@
 import {
   eventDetailResponseSchema,
   eventsResponseSchema,
+  firesResponseSchema,
+  geocodeResponseSchema,
+  liveEventsResponseSchema,
+  mesoscaleResponseSchema,
+  spcOutlookResponseSchema,
   statusResponseSchema,
   type EventDetailResponse,
   type EventsResponse,
+  type FiresResponse,
+  type GeocodeResponse,
+  type LiveEventsResponse,
   type LiveWindow,
+  type MesoscaleResponse,
+  type SpcOutlookResponse,
   type StatusResponse,
 } from '@terra/shared';
 import type { z } from 'zod';
@@ -54,3 +64,28 @@ export const fetchEventDetail = (id: string, signal?: AbortSignal): Promise<Even
 
 export const fetchStatus = (signal?: AbortSignal): Promise<StatusResponse> =>
   get('/status', statusResponseSchema, signal);
+
+export const fetchLiveEvents = (
+  window: LiveWindow,
+  signal?: AbortSignal,
+): Promise<LiveEventsResponse> =>
+  get(`/events/live?window=${window}`, liveEventsResponseSchema, signal);
+
+export const fetchFires = (
+  bbox: [number, number, number, number] | null,
+  signal?: AbortSignal,
+): Promise<FiresResponse> =>
+  get(
+    bbox ? `/fires?bbox=${bbox.map((n) => n.toFixed(2)).join(',')}` : '/fires',
+    firesResponseSchema,
+    signal,
+  );
+
+export const fetchSpcOutlook = (day: 1 | 2, signal?: AbortSignal): Promise<SpcOutlookResponse> =>
+  get(`/outlooks/spc?day=${day}`, spcOutlookResponseSchema, signal);
+
+export const fetchMesoscale = (signal?: AbortSignal): Promise<MesoscaleResponse> =>
+  get('/mesoscale', mesoscaleResponseSchema, signal);
+
+export const fetchPlaces = (q: string, signal?: AbortSignal): Promise<GeocodeResponse> =>
+  get(`/geocode?q=${encodeURIComponent(q)}`, geocodeResponseSchema, signal);

@@ -154,8 +154,9 @@ describe('stormReportSeverity (SPC)', () => {
 describe('wildfireSeverity', () => {
   it('scales by burned area', () => {
     expect(wildfireSeverity(null)).toBe(1);
-    expect(wildfireSeverity(2_500)).toBe(2);
-    expect(wildfireSeverity(40_000)).toBe(3);
+    expect(wildfireSeverity(2_500)).toBe(1);
+    expect(wildfireSeverity(14_000)).toBe(2);
+    expect(wildfireSeverity(60_000)).toBe(3);
     expect(wildfireSeverity(250_000)).toBe(4);
   });
 });

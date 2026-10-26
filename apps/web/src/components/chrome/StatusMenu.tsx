@@ -51,7 +51,7 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
             )}
             aria-hidden
           />
-          <span className="font-medium text-ink">
+          <span className={cn('font-medium text-ink', compact && 'sr-only')}>
             {worst === 'ok' ? 'Live' : worst === 'degraded' ? 'Degraded' : 'Offline'}
           </span>
           {!compact && fetchedAt && (

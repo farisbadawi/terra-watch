@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { spring } from '../../design/motion';
 import { useAppStore } from '../../state/store';
 import { AttributionBar } from '../chrome/AttributionBar';
+import { EmergencyBanner } from '../chrome/EmergencyBanner';
 import { TopBar } from '../chrome/TopBar';
 import { DetailPanelContent } from '../events/DetailPanelContent';
-import { EventList } from '../events/EventList';
+import { LivePanel } from '../events/LivePanel';
 import { LAYOUT } from '../globe/useGlobeInsets';
 
 type Snap = 'collapsed' | 'peek' | 'full';
@@ -35,8 +36,11 @@ export function MobileChrome() {
   return (
     <>
       <TopBar />
+      <div className="pointer-events-none absolute inset-x-0 top-[calc(max(var(--spacing-gutter),env(safe-area-inset-top))+52px)] z-20 flex justify-center px-gutter">
+        <EmergencyBanner />
+      </div>
       <motion.section
-        aria-label={detailOpen ? 'Event details' : 'Live earthquakes'}
+        aria-label={detailOpen ? 'Event details' : 'Live events'}
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1, height: heightFor(snap) }}
         transition={spring.soft}
@@ -52,7 +56,11 @@ export function MobileChrome() {
           <span className="h-1 w-9 rounded-full bg-line-strong" />
         </motion.button>
         <div className="flex min-h-0 flex-1 flex-col">
-          {detailOpen ? <DetailPanelContent /> : <EventList className="flex-1" />}
+          {detailOpen ? (
+            <DetailPanelContent />
+          ) : (
+            <LivePanel className="flex-1" compact={snap !== 'full'} />
+          )}
         </div>
         <AttributionBar className="mx-3 mb-2 shrink-0 bg-transparent! shadow-none! backdrop-blur-none!" />
       </motion.section>

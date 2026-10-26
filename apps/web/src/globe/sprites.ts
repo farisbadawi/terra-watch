@@ -149,3 +149,134 @@ export function token(name: string, fallback: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return value || fallback;
 }
+
+export type Glyph =
+  | 'ring'
+  | 'diamond'
+  | 'triangle'
+  | 'funnel'
+  | 'spiral'
+  | 'bolt'
+  | 'drop'
+  | 'wave'
+  | 'square'
+  | 'dot';
+
+/** Glyph outlines on a 64 px canvas, centered. */
+function glyphPath(ctx: CanvasRenderingContext2D, glyph: Glyph, s: number) {
+  const c = s / 2;
+  const r = s * 0.3;
+  ctx.beginPath();
+  switch (glyph) {
+    case 'diamond':
+      ctx.moveTo(c, c - r * 1.15);
+      ctx.lineTo(c + r, c);
+      ctx.lineTo(c, c + r * 1.15);
+      ctx.lineTo(c - r, c);
+      break;
+    case 'triangle':
+      ctx.moveTo(c, c - r * 1.1);
+      ctx.lineTo(c + r * 1.1, c + r * 0.8);
+      ctx.lineTo(c - r * 1.1, c + r * 0.8);
+      break;
+    case 'funnel':
+      ctx.moveTo(c - r * 1.15, c - r * 0.9);
+      ctx.lineTo(c + r * 1.15, c - r * 0.9);
+      ctx.lineTo(c + r * 0.35, c + r * 0.2);
+      ctx.lineTo(c, c + r * 1.15);
+      ctx.lineTo(c - r * 0.35, c + r * 0.2);
+      break;
+    case 'drop':
+      ctx.moveTo(c, c - r * 1.2);
+      ctx.bezierCurveTo(c + r * 1.2, c, c + r * 0.9, c + r * 1.05, c, c + r * 1.05);
+      ctx.bezierCurveTo(c - r * 0.9, c + r * 1.05, c - r * 1.2, c, c, c - r * 1.2);
+      break;
+    case 'square':
+      ctx.roundRect(c - r * 0.85, c - r * 0.85, r * 1.7, r * 1.7, r * 0.3);
+      break;
+    case 'bolt':
+      ctx.moveTo(c + r * 0.25, c - r * 1.15);
+      ctx.lineTo(c - r * 0.75, c + r * 0.15);
+      ctx.lineTo(c - r * 0.05, c + r * 0.15);
+      ctx.lineTo(c - r * 0.3, c + r * 1.15);
+      ctx.lineTo(c + r * 0.8, c - r * 0.25);
+      ctx.lineTo(c + r * 0.05, c - r * 0.25);
+      break;
+    default:
+      ctx.arc(c, c, r, 0, Math.PI * 2);
+  }
+  ctx.closePath();
+}
+
+/**
+ * Bright glyph core for a hazard marker: a white hot center fading into the
+ * hazard color, cut to the hazard's shape so identity never relies on color.
+ * Cyclones get spiral arms (the sprite is rotated per frame by the layer).
+ */
+export const glyphSprite = (glyph: Glyph, color: string) =>
+  glyph === 'ring' || glyph === 'dot'
+    ? coreSprite(color)
+    : sprite(`glyph:${glyph}:${color}`, 64, (ctx, s) => {
+        const c = s / 2;
+        if (glyph === 'spiral') {
+          ctx.lineCap = 'round';
+          for (let arm = 0; arm < 2; arm++) {
+            ctx.beginPath();
+            for (let t = 0; t <= 1; t += 0.04) {
+              const a = arm * Math.PI + t * Math.PI * 1.25;
+              const rad = 5 + t * s * 0.32;
+              const x = c + Math.cos(a) * rad;
+              const y = c + Math.sin(a) * rad;
+              if (t === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = rgba(color, 0.95);
+            ctx.lineWidth = 6;
+            ctx.stroke();
+          }
+          const g = ctx.createRadialGradient(c, c, 0, c, c, 9);
+          g.addColorStop(0, 'rgba(255,255,255,1)');
+          g.addColorStop(1, rgba(color, 0.9));
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(c, c, 7, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        const g = ctx.createRadialGradient(c, c * 0.92, 0, c, c, s * 0.42);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.32, rgba(color, 1));
+        g.addColorStop(1, rgba(color, 0.95));
+        ctx.shadowColor = rgba(color, 0.9);
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = g;
+        glyphPath(ctx, glyph, s);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      });
+
+/** Forecast position marker: a small disc with the NHC stage letter (D, S, H, M). */
+export const stageSprite = (color: string, letter: string) =>
+  sprite(
+    `stage:${color}:${letter}`,
+    48,
+    (ctx, s) => {
+      const c = s / 2;
+      ctx.fillStyle = 'rgba(8, 11, 20, 0.85)';
+      ctx.beginPath();
+      ctx.arc(c, c, c - 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(color, 0.95);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#f4f6fb';
+      ctx.font = `700 22px 'Inter Variable', ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(letter, c, c + 1.5);
+    },
+    fontReady(),
+  );

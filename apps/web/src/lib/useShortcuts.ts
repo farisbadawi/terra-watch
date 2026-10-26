@@ -2,16 +2,23 @@ import { useEffect } from 'react';
 import { globeController } from '../globe/controller';
 import { useAppStore } from '../state/store';
 import { initialView } from './region';
-import type { EarthquakeEvent } from '@terra/shared';
+import type { HazardEvent } from '@terra/shared';
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /** Global single key shortcuts. Ignored while typing or when a popover is open. */
-export function useShortcuts(events: readonly EarthquakeEvent[]) {
+export function useShortcuts(events: readonly HazardEvent[]) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Command K works everywhere, even while typing.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const st = useAppStore.getState();
+        st.setPaletteOpen(!st.paletteOpen);
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       // Our popovers handle their own Escape. (Cesium keeps a hidden role=dialog credits box, so match ours only.)
       const popoverOpen = document.querySelector('[data-popover]') != null;
@@ -27,6 +34,11 @@ export function useShortcuts(events: readonly EarthquakeEvent[]) {
           return;
         case '2':
           s.setMode('meteorologist');
+          return;
+        case '/':
+          if (popoverOpen) return;
+          e.preventDefault();
+          s.setPaletteOpen(true);
           return;
         case 'l':
         case 'L':

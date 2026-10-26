@@ -24,7 +24,17 @@ import {
   SkyAtmosphere,
   VertexFormat,
 } from 'cesium';
-import type { EarthquakeEvent } from '@terra/shared';
+import {
+  isAlert,
+  isCyclone,
+  isStormReport,
+  type FiresResponse,
+  type HazardEvent,
+  type HazardGroup,
+  type MesoscaleResponse,
+  type Place,
+  type SpcOutlookResponse,
+} from '@terra/shared';
 import {
   flightDuration,
   flyToPose,
@@ -34,11 +44,44 @@ import {
   type Insets,
 } from './camera';
 import { createBaseImagery } from './imagery';
-import { EarthquakeLayer, type QuakePick } from './layers/EarthquakeLayer';
+import { AreaLayer, type AreaItem, type AreaPick } from './layers/AreaLayer';
+import { FireLayer } from './layers/FireLayer';
+import { PointLayer, type PointPick } from './layers/PointLayer';
+import { TrackLayer } from './layers/TrackLayer';
 import { token } from './sprites';
+import { alertStyle, coneStyle, groupOf, pointStyle, type Mode } from './styles';
 import { createStarfield } from './starfield';
 
-export type GlobePick = QuakePick;
+export type GlobePick = PointPick | AreaPick | { kind: 'fire'; index: number };
+
+/** Every layer the engine can show or hide. Hazard groups gate their own alerts and reports too. */
+export interface LayerVisibility {
+  groups: Record<HazardGroup, boolean>;
+  warnings: boolean;
+  watches: boolean;
+  stormReports: boolean;
+  detections: boolean;
+  outlook: boolean;
+  mesoscale: boolean;
+}
+
+export interface ViewInfo {
+  height: number;
+  /** West, south, east, north in degrees, or null when the whole globe is in view. */
+  bbox: [number, number, number, number] | null;
+}
+
+const POINT_GROUPS: HazardGroup[] = [
+  'other',
+  'floods',
+  'volcanoes',
+  'fires',
+  'storms',
+  'tornadoes',
+  'earthquakes',
+];
+const sepScreen = new Cartesian2();
+const sepOffset = new Cartesian2();
 
 export interface HoverInfo {
   pick: GlobePick;
@@ -53,6 +96,10 @@ export interface GlobeEngineOptions {
   onSelect?: (id: string | null) => void;
   onHover?: (hover: HoverInfo | null) => void;
   onFatal?: (error: unknown) => void;
+  /** Camera settled somewhere new (debounced). */
+  onViewChange?: (view: ViewInfo) => void;
+  /** A click on an SPC outlook area. */
+  onOutlook?: (pick: Extract<AreaPick, { kind: 'outlook' }>) => void;
 }
 
 const MIN_ZOOM_DISTANCE = 1_500;
@@ -61,9 +108,17 @@ const INTRO_START_HEIGHT = 48_000_000;
 const REGION_HEIGHT = 13_500_000;
 const R = Ellipsoid.WGS84.maximumRadius;
 
-/** Flight range by magnitude, so a great quake is framed with more context. */
-const rangeFor = (magnitude: number | null) =>
-  (magnitude ?? 0) >= 7 ? 2_800_000 : (magnitude ?? 0) >= 6 ? 2_000_000 : 1_300_000;
+/** Flight range: big events and wide areas get more context. */
+function rangeFor(event: HazardEvent): number {
+  if (event.hazardType === 'earthquake') {
+    const m = event.magnitude ?? 0;
+    return m >= 7 ? 2_800_000 : m >= 6 ? 2_000_000 : 1_300_000;
+  }
+  if (isCyclone(event)) return 3_200_000;
+  if (isAlert(event)) return event.details.alertType === 'watch' ? 1_600_000 : 450_000;
+  if (isStormReport(event)) return 600_000;
+  return 1_500_000;
+}
 
 /**
  * Owns the Cesium scene. React never touches Cesium directly; it calls this
@@ -71,7 +126,35 @@ const rangeFor = (magnitude: number | null) =>
  */
 export class GlobeEngine {
   readonly widget: CesiumWidget;
-  private readonly earthquakes: EarthquakeLayer;
+  private readonly points = new Map<HazardGroup, PointLayer>();
+  private readonly alerts: AreaLayer;
+  private readonly cones: AreaLayer;
+  private readonly outlook: AreaLayer;
+  private readonly discussions: AreaLayer;
+  private readonly tracks: TrackLayer;
+  private readonly fires: FireLayer;
+  private events: readonly HazardEvent[] = [];
+  private mode: Mode = 'explorer';
+  private visibility: LayerVisibility = {
+    groups: {
+      earthquakes: true,
+      tornadoes: true,
+      fires: true,
+      storms: true,
+      volcanoes: true,
+      floods: true,
+      other: false,
+    },
+    warnings: true,
+    watches: true,
+    stormReports: true,
+    detections: true,
+    outlook: false,
+    mesoscale: false,
+  };
+  private outlookData: SpcOutlookResponse | null = null;
+  private mesoscaleData: MesoscaleResponse | null = null;
+  private viewTimer: number | undefined;
   private readonly handler: ScreenSpaceEventHandler;
   private insets: Insets = NO_INSETS;
   private pointer: Cartesian2 | null = null;
@@ -157,7 +240,25 @@ export class GlobeEngine {
     controller.inertiaZoom = 0.82;
 
     scene.primitives.add(createLimbGlow());
-    this.earthquakes = new EarthquakeLayer(scene, { reducedMotion: options.reducedMotion });
+    const reducedMotion = options.reducedMotion;
+    // Draw order: areas under tracks under fires under markers.
+    this.outlook = new AreaLayer(scene, { reducedMotion });
+    this.discussions = new AreaLayer(scene, { reducedMotion });
+    this.cones = new AreaLayer(scene, { reducedMotion });
+    this.alerts = new AreaLayer(scene, { reducedMotion });
+    this.tracks = new TrackLayer(scene, token('--globe-hazard-cyclone', '#3bf0fc'));
+    this.fires = new FireLayer(scene);
+    for (const group of POINT_GROUPS) {
+      this.points.set(
+        group,
+        new PointLayer(scene, {
+          name: group,
+          reducedMotion,
+          clusterColor: token(`--globe-hazard-${groupColorName(group)}`, '#c2cbda'),
+          style: (event, now) => pointStyle(event, now, this.mode),
+        }),
+      );
+    }
 
     this.applyTheme(options.theme);
 
@@ -168,6 +269,13 @@ export class GlobeEngine {
       scene.preUpdate.addEventListener(() => this.preUpdate()),
       scene.postRender.addEventListener(() => this.quality.sample(this.widget)),
       scene.renderError.addEventListener((_scene, error) => options.onFatal?.(error)),
+    );
+
+    this.removeListeners.push(
+      scene.camera.moveEnd.addEventListener(() => {
+        window.clearTimeout(this.viewTimer);
+        this.viewTimer = window.setTimeout(() => this.emitView(), 350);
+      }),
     );
 
     this.handler = new ScreenSpaceEventHandler(scene.canvas);
@@ -201,17 +309,196 @@ export class GlobeEngine {
     this.insets = insets;
   }
 
-  setEarthquakes(events: readonly EarthquakeEvent[]) {
-    this.earthquakes.setEvents(events);
+  /** Every live event (earthquakes included). Split across layers by kind and hazard group. */
+  setEvents(events: readonly HazardEvent[]) {
+    this.events = events;
+    this.refresh();
+  }
+
+  setVisibility(visibility: LayerVisibility) {
+    this.visibility = visibility;
+    this.refresh();
+    this.fires.setVisible(visibility.groups.fires && visibility.detections);
+    this.refreshOutlook();
+    this.refreshDiscussions();
+  }
+
+  setMode(mode: Mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.refresh();
+  }
+
+  setFires(data: FiresResponse | null) {
+    this.fires.setFires(data);
+  }
+
+  setOutlook(data: SpcOutlookResponse | null) {
+    this.outlookData = data;
+    this.refreshOutlook();
+  }
+
+  setMesoscale(data: MesoscaleResponse | null) {
+    this.mesoscaleData = data;
+    this.refreshDiscussions();
   }
 
   setSelected(id: string | null) {
-    this.earthquakes.setSelected(id);
+    for (const layer of this.points.values()) layer.setSelected(layer.has(id ?? '') ? id : null);
   }
 
   /** Hover coming from the UI (the list), mirrored on the globe. */
   setHighlighted(id: string | null) {
-    this.earthquakes.setHovered(id ?? this.hovered);
+    for (const layer of this.points.values()) layer.setHovered(id ?? this.hovered);
+  }
+
+  private refresh() {
+    const v = this.visibility;
+    const byGroup = new Map<HazardGroup, HazardEvent[]>(POINT_GROUPS.map((g) => [g, []]));
+    const alertItems: AreaItem[] = [];
+    const coneItems: AreaItem[] = [];
+    const cyclones = [];
+    for (const e of this.events) {
+      const group = groupOf(e);
+      if (!v.groups[group]) continue;
+      if (isAlert(e)) {
+        if (e.details.alertType === 'warning' ? !v.warnings : !v.watches) continue;
+        alertItems.push({
+          key: e.id,
+          geometry: e.geometry as AreaItem['geometry'],
+          style: alertStyle(e, this.mode),
+          pick: { kind: 'event', id: e.id },
+        });
+        continue;
+      }
+      if (isStormReport(e) && !v.stormReports) continue;
+      if (isCyclone(e)) {
+        cyclones.push(e);
+        if (e.details.cone)
+          coneItems.push({
+            key: `${e.id}-cone`,
+            geometry: e.details.cone,
+            style: coneStyle(),
+            pick: { kind: 'event', id: e.id },
+          });
+      }
+      byGroup.get(group)?.push(e);
+    }
+    // Watches first so warnings draw on top of them.
+    alertItems.sort((a, b) => Number(!!a.style.glow) - Number(!!b.style.glow));
+    this.alerts.setAreas(alertItems);
+    this.cones.setAreas(coneItems);
+    this.tracks.setCyclones(cyclones);
+    for (const [group, layer] of this.points) {
+      layer.setVisible(v.groups[group]);
+      layer.setEvents(byGroup.get(group) ?? []);
+    }
+  }
+
+  private refreshOutlook() {
+    const o = this.outlookData;
+    if (!o || !this.visibility.outlook) {
+      this.outlook.setAreas([]);
+      return;
+    }
+    const items: AreaItem[] = o.categorical.map((f) => ({
+      key: `cat-${f.label}`,
+      geometry: f.geometry,
+      style: {
+        fill: f.fill,
+        fillAlpha: 0.32,
+        outline: f.stroke,
+        outlineAlpha: 0.95,
+        outlineWidth: 2,
+      },
+      pick: { kind: 'outlook', label: f.label, label2: f.label2, category: 'categorical' },
+    }));
+    for (const f of o.cig.tornado) {
+      items.push({
+        key: `cig-${f.label}`,
+        geometry: f.geometry,
+        style: {
+          fill: '#0a0c12',
+          fillAlpha: 0.55,
+          outline: '#0a0c12',
+          outlineAlpha: 0.8,
+          outlineWidth: 1.5,
+          hatch: true,
+        },
+        pick: { kind: 'outlook', label: f.label, label2: f.label2, category: 'cig' },
+      });
+    }
+    this.outlook.setAreas(items);
+  }
+
+  private refreshDiscussions() {
+    const d = this.mesoscaleData;
+    if (!d || !this.visibility.mesoscale) {
+      this.discussions.setAreas([]);
+      return;
+    }
+    this.discussions.setAreas(
+      d.discussions.map((md) => ({
+        key: md.id,
+        geometry: md.geometry,
+        style: {
+          fill: '#5b8cff',
+          fillAlpha: 0.06,
+          outline: '#7aa2ff',
+          outlineAlpha: 0.95,
+          outlineWidth: 2.5,
+          dashed: true,
+        },
+        pick: {
+          kind: 'discussion',
+          id: md.id,
+          title: `Mesoscale Discussion ${md.number}: ${md.concerning}`,
+        },
+      })),
+    );
+  }
+
+  private positionOf(id: string) {
+    for (const layer of this.points.values()) {
+      const p = layer.position(id);
+      if (p) return p;
+    }
+    return null;
+  }
+
+  private emitView() {
+    const { camera } = this.widget.scene;
+    const rect = camera.computeViewRectangle(Ellipsoid.WGS84);
+    const height = camera.positionCartographic.height;
+    const bbox =
+      rect && height < 4_000_000
+        ? ([
+            CesiumMath.toDegrees(rect.west),
+            CesiumMath.toDegrees(rect.south),
+            CesiumMath.toDegrees(rect.east),
+            CesiumMath.toDegrees(rect.north),
+          ] as [number, number, number, number])
+        : null;
+    this.options.onViewChange?.({ height, bbox });
+  }
+
+  /** Fly to a searched place; countries use their extent to choose a height. */
+  flyToPlace(place: Place) {
+    const { camera } = this.widget.scene;
+    const height =
+      place.kind === 'country' ? Math.max(900_000, (place.extentDeg ?? 8) * 160_000) : 220_000;
+    const pose = framedPose(
+      camera,
+      Cartesian3.fromDegrees(place.lon, place.lat, 0),
+      height,
+      CesiumMath.toRadians(-70),
+      this.insets,
+      this.viewport(),
+    );
+    flyToPose(camera, pose, {
+      duration: flightDuration(camera.position, pose.destination),
+      reducedMotion: this.options.reducedMotion,
+    });
   }
 
   /** Cinematic intro: ease in from deep space to the viewer's region. */
@@ -244,13 +531,13 @@ export class GlobeEngine {
     });
   }
 
-  flyToEvent(event: EarthquakeEvent) {
+  flyToEvent(event: HazardEvent) {
     const position =
-      this.earthquakes.position(event.id) ??
-      Cartesian3.fromDegrees(event.anchor[0], event.anchor[1], 0);
+      this.positionOf(event.id) ?? Cartesian3.fromDegrees(event.anchor[0], event.anchor[1], 0);
     const { camera } = this.widget.scene;
     const current = camera.positionCartographic.height;
-    const range = Math.min(rangeFor(event.magnitude), Math.max(current * 0.9, 600_000));
+    const target = rangeFor(event);
+    const range = isAlert(event) ? target : Math.min(target, Math.max(current * 0.9, 600_000));
     const pose = framedPose(
       camera,
       position,
@@ -266,7 +553,7 @@ export class GlobeEngine {
   }
 
   flyToCluster(pick: Extract<GlobePick, { kind: 'cluster' }>) {
-    const zoom = this.earthquakes.expansionZoom(pick.clusterId);
+    const zoom = this.points.get(pick.layer as HazardGroup)?.expansionZoom(pick.clusterId) ?? 5;
     const height = Math.max(250_000, heightForZoom(zoom + 0.6, this.viewport().width));
     const { camera } = this.widget.scene;
     const target = Cartesian3.fromDegrees(pick.lon, pick.lat, 0);
@@ -319,7 +606,7 @@ export class GlobeEngine {
 
   /** Screen position (CSS px) of an event, or null when it is behind the globe. Used by tests and tooltips. */
   project(id: string): { x: number; y: number } | null {
-    const position = this.earthquakes.position(id);
+    const position = this.positionOf(id);
     if (!position) return null;
     const p = SceneTransforms.worldToWindowCoordinates(this.widget.scene, position);
     return p ? { x: p.x, y: p.y } : null;
@@ -328,8 +615,12 @@ export class GlobeEngine {
   destroy() {
     this.destroyed = true;
     for (const remove of this.removeListeners) remove();
+    window.clearTimeout(this.viewTimer);
     this.handler.destroy();
-    this.earthquakes.destroy();
+    for (const layer of this.points.values()) layer.destroy();
+    for (const layer of [this.alerts, this.cones, this.outlook, this.discussions]) layer.destroy();
+    this.tracks.destroy();
+    this.fires.destroy();
     this.widget.destroy();
   }
 
@@ -351,9 +642,62 @@ export class GlobeEngine {
     if (scene.skyAtmosphere) scene.skyAtmosphere.brightnessShift = dark ? 0.02 : -0.08;
   }
 
+  /**
+   * Each layer keeps its own clusters apart from its own markers. This pass
+   * keeps clusters of different layers from stacking on one another: higher
+   * priority layers (drawn last, earthquakes first) hold still and the rest
+   * slide aside. A few dozen discs, so a pairwise check per frame is cheap.
+   */
+  private separateClusters() {
+    const placed: Array<{ x: number; y: number; r: number }> = [];
+    const order = [...POINT_GROUPS].reverse();
+    for (const group of order) {
+      const layer = this.points.get(group);
+      if (!layer) continue;
+      const start = placed.length;
+      for (const c of layer.visibleClusters()) {
+        const at = SceneTransforms.worldToWindowCoordinates(
+          this.widget.scene,
+          c.position,
+          sepScreen,
+        );
+        if (!at) continue;
+        const off = c.billboard.pixelOffset;
+        let x = at.x + off.x;
+        let y = at.y + off.y;
+        const r = c.size / 2;
+        let moved = false;
+        for (let i = 0; i < start; i++) {
+          const o = placed[i]!;
+          const need = r + o.r + 3;
+          const dx = x - o.x;
+          const dy = y - o.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist >= need) continue;
+          const ux = dist > 0.5 ? dx / dist : Math.SQRT1_2;
+          const uy = dist > 0.5 ? dy / dist : Math.SQRT1_2;
+          x += ux * (need - dist);
+          y += uy * (need - dist);
+          moved = true;
+        }
+        if (moved) {
+          sepOffset.x = x - at.x;
+          sepOffset.y = y - at.y;
+          c.billboard.pixelOffset = sepOffset;
+        }
+        placed.push({ x, y, r });
+      }
+    }
+  }
+
   private preUpdate() {
     this.frame++;
-    this.earthquakes.update(performance.now());
+    const time = performance.now();
+    for (const layer of this.points.values()) layer.update(time);
+    this.separateClusters();
+    this.alerts.update(time);
+    this.tracks.update();
+    this.fires.update();
     // Picking costs a render pass, so hover is resolved at most every other frame.
     if (this.pointerDirty && this.pointer && this.frame % 2 === 0) {
       this.pointerDirty = false;
@@ -373,7 +717,7 @@ export class GlobeEngine {
   private setHover(info: HoverInfo | null) {
     const id = info?.pick.kind === 'event' ? info.pick.id : null;
     this.hovered = id;
-    this.earthquakes.setHovered(id);
+    for (const layer of this.points.values()) layer.setHovered(id);
     this.widget.scene.canvas.style.cursor = info ? 'pointer' : '';
     this.options.onHover?.(info);
   }
@@ -385,7 +729,12 @@ export class GlobeEngine {
       return;
     }
     if (pick.kind === 'cluster') this.flyToCluster(pick);
-    else this.options.onSelect?.(pick.id);
+    else if (pick.kind === 'event') this.options.onSelect?.(pick.id);
+    else if (pick.kind === 'outlook') this.options.onOutlook?.(pick);
+    else if (pick.kind === 'discussion') {
+      const md = this.mesoscaleData?.discussions.find((d) => d.id === pick.id);
+      if (md) window.open(md.url, '_blank', 'noopener');
+    }
   }
 
   private whenTilesSettle(timeoutMs: number): Promise<void> {
@@ -402,6 +751,17 @@ export class GlobeEngine {
     });
   }
 }
+
+const groupColorName = (group: HazardGroup) =>
+  ({
+    earthquakes: 'earthquake',
+    tornadoes: 'tornado',
+    fires: 'wildfire',
+    storms: 'cyclone',
+    volcanoes: 'volcano',
+    floods: 'flood',
+    other: 'other',
+  })[group];
 
 /**
  * A thin rim of light around the whole planet, night side included, so the

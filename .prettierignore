@@ -8,3 +8,4 @@ apps/web/playwright-report
 **/fixtures/*.json
 apps/web/src/lib/zones.json
 apps/server/data/
+.claude

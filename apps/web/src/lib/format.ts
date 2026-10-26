@@ -52,3 +52,12 @@ export const depthValue = (km: number): string =>
   Math.abs(km) < 10 ? km.toFixed(1) : String(Math.round(km));
 
 export const depth = (km: number): string => `${depthValue(km)} km`;
+
+/** "18 min", "1 hr 05 min", or "expired". */
+export function countdown(untilIso: string, now: number): string {
+  const ms = Date.parse(untilIso) - now;
+  if (ms <= 0) return 'Expired';
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} hr ${String(min % 60).padStart(2, '0')} min`;
+}

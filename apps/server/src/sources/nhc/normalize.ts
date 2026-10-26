@@ -8,6 +8,9 @@ import {
 import { z } from 'zod';
 import { asArea, mergeAreas, simplifyArea } from '../../lib/geo';
 
+/** ArcGIS reprojects from Web Mercator, which leaves float noise like -105.8999999996. */
+const round4 = (v: number) => Math.round(v * 1e4) / 1e4;
+
 const storm = z.object({
   id: z.string(),
   binNumber: z.string(),
@@ -141,7 +144,7 @@ export function normalizeNhcStorm(s: NhcStorm, layers: NhcLayers = {}): CycloneE
     .map((f) => {
       const time = parseValidTime(String(f.properties.validtime ?? ''), advisoryIso);
       if (!time) return null;
-      const [lon, lat] = f.geometry.coordinates;
+      const [lon, lat] = f.geometry.coordinates.map(round4) as [number, number];
       return track(num(f.properties.maxwind), {
         time,
         lon,
@@ -157,7 +160,7 @@ export function normalizeNhcStorm(s: NhcStorm, layers: NhcLayers = {}): CycloneE
     .map((f) => {
       const time = parseDtg(f.properties.dtg);
       if (!time) return null;
-      const [lon, lat] = f.geometry.coordinates;
+      const [lon, lat] = f.geometry.coordinates.map(round4) as [number, number];
       return track(num(f.properties.intensity), {
         time,
         lon,

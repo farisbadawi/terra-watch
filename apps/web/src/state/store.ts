@@ -1,10 +1,30 @@
-import type { LiveWindow } from '@terra/shared';
+import type { HazardGroup, LiveWindow } from '@terra/shared';
+import type { LayerVisibility, ViewInfo } from '../globe/GlobeEngine';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type Mode = 'explorer' | 'meteorologist';
 export type Theme = 'dark' | 'light';
-export type SortKey = 'time' | 'magnitude';
+export type SortKey = 'significance' | 'time' | 'magnitude';
+export type ProLayer = Exclude<keyof LayerVisibility, 'groups'>;
+
+export const DEFAULT_LAYERS: LayerVisibility = {
+  groups: {
+    earthquakes: true,
+    tornadoes: true,
+    fires: true,
+    storms: true,
+    volcanoes: true,
+    floods: true,
+    other: false,
+  },
+  warnings: true,
+  watches: true,
+  stormReports: true,
+  detections: true,
+  outlook: false,
+  mesoscale: false,
+};
 
 interface AppState {
   mode: Mode;
@@ -24,6 +44,10 @@ interface AppState {
   /** The open Learn module, if any, and the value it should start on. */
   learn: { moduleId: string; focus?: string } | null;
   learnHubOpen: boolean;
+  layers: LayerVisibility;
+  /** Where the camera is, for region detail requests. */
+  view: ViewInfo | null;
+  paletteOpen: boolean;
   setMode: (mode: Mode) => void;
   setTheme: (theme: Theme) => void;
   setLiveWindow: (window: LiveWindow) => void;
@@ -37,6 +61,10 @@ interface AppState {
   openLearn: (moduleId: string, focus?: string) => void;
   closeLearn: () => void;
   setLearnHubOpen: (open: boolean) => void;
+  toggleGroup: (group: HazardGroup, on?: boolean) => void;
+  setLayer: (layer: ProLayer, on: boolean) => void;
+  setView: (view: ViewInfo) => void;
+  setPaletteOpen: (open: boolean) => void;
 }
 
 /** Storage that never throws (private windows and blocked storage just skip persistence). */
@@ -84,7 +112,7 @@ export const useAppStore = create<AppState>()(
       theme: initialTheme(),
       liveWindow: 'week',
       minMagnitude: 2.5,
-      sortBy: 'time',
+      sortBy: 'significance',
       selectedId: null,
       highlightedId: null,
       flyNonce: 0,
@@ -93,6 +121,9 @@ export const useAppStore = create<AppState>()(
       globeError: null,
       learn: initialLearn(),
       learnHubOpen: false,
+      layers: DEFAULT_LAYERS,
+      view: null,
+      paletteOpen: false,
       setMode: (mode) => set({ mode }),
       setTheme: (theme) => {
         document.documentElement.dataset.theme = theme;
@@ -119,16 +150,33 @@ export const useAppStore = create<AppState>()(
         set({ learn: { moduleId, ...(focus ? { focus } : {}) }, learnHubOpen: false }),
       closeLearn: () => set({ learn: null }),
       setLearnHubOpen: (learnHubOpen) => set({ learnHubOpen }),
+      toggleGroup: (group, on) =>
+        set((s) => ({
+          layers: {
+            ...s.layers,
+            groups: { ...s.layers.groups, [group]: on ?? !s.layers.groups[group] },
+          },
+        })),
+      setLayer: (layer, on) => set((s) => ({ layers: { ...s.layers, [layer]: on } })),
+      setView: (view) => set({ view }),
+      setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
     }),
     {
       name: 'terra-watch:prefs',
-      version: 1,
+      version: 2,
       storage: safeStorage,
       partialize: (s) => ({
         mode: s.mode,
         liveWindow: s.liveWindow,
         minMagnitude: s.minMagnitude,
         sortBy: s.sortBy,
+        layers: s.layers,
+      }),
+      // Older saved preferences predate layers and the significance sort.
+      migrate: (persisted) => ({
+        ...(persisted as object),
+        layers: DEFAULT_LAYERS,
+        sortBy: 'significance',
       }),
     },
   ),

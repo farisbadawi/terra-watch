@@ -1,9 +1,10 @@
-import { Activity, BookOpen, Compass, Moon, Sun } from 'lucide-react';
+import { Activity, BookOpen, Compass, Moon, Search, Sun } from 'lucide-react';
 import { motion } from 'motion/react';
 import { duration, ease } from '../../design/motion';
 import { useIsDesktop } from '../../lib/hooks';
 import { useAppStore, type Mode } from '../../state/store';
 import { IconButton } from '../ui/IconButton';
+import { Kbd } from '../ui/Kbd';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { AboutMenu } from './AboutMenu';
 import { Brand } from './Brand';
@@ -52,6 +53,8 @@ export function TopBar() {
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
   const setLearnHubOpen = useAppStore((s) => s.setLearnHubOpen);
+  const setPaletteOpen = useAppStore((s) => s.setPaletteOpen);
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
     <motion.header
@@ -60,8 +63,21 @@ export function TopBar() {
       transition={{ duration: duration.slow, ease: ease.outExpo }}
       className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-gutter pt-[max(var(--spacing-gutter),env(safe-area-inset-top))]"
     >
-      <div className="glass pointer-events-auto flex h-11 items-center rounded-lg pr-1 pl-3">
+      <div className="glass pointer-events-auto flex h-11 items-center gap-1 rounded-lg pr-1 pl-3">
         <Brand compact={!desktop} />
+        {desktop && (
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Search places, events, layers, and lessons"
+            aria-keyshortcuts="Meta+K Control+K /"
+            className="duration-fast ml-2 flex h-8 items-center gap-2 rounded-md bg-surface-raised pr-1.5 pl-2.5 text-sm text-ink-3 shadow-hairline transition-colors hover:bg-hover hover:text-ink-2"
+          >
+            <Search className="size-3.5" aria-hidden />
+            <span className="pr-6">Search</span>
+            <Kbd>{mac ? '⌘K' : 'Ctrl K'}</Kbd>
+          </button>
+        )}
       </div>
 
       <div className="glass pointer-events-auto flex h-11 items-center rounded-lg px-1.5">
@@ -75,6 +91,11 @@ export function TopBar() {
 
       <div className="glass pointer-events-auto flex h-11 items-center gap-0.5 rounded-lg px-1">
         <StatusMenu compact={!desktop} />
+        {!desktop && (
+          <IconButton label="Search" onClick={() => setPaletteOpen(true)}>
+            <Search className="size-4" />
+          </IconButton>
+        )}
         <IconButton
           label="Learn: interactive explainers"
           shortcut="L"
