@@ -6,6 +6,13 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 export type Mode = 'explorer' | 'meteorologist';
 export type Theme = 'dark' | 'light';
 export type SortKey = 'significance' | 'time' | 'magnitude';
+/** The 3D globe, or the flat street level map. */
+export type Surface = 'globe' | 'map';
+export interface MapViewState {
+  lat: number;
+  lon: number;
+  zoom: number;
+}
 export type ProLayer = Exclude<keyof LayerVisibility, 'groups'>;
 
 export const DEFAULT_LAYERS: LayerVisibility = {
@@ -51,6 +58,10 @@ interface AppState {
   /** Set the first time someone drags, scrolls, or pinches the globe. */
   globeTouched: boolean;
   setGlobeTouched: () => void;
+  surface: Surface;
+  /** Where the map opens (the globe's view at the moment of the switch). */
+  mapView: MapViewState | null;
+  setSurface: (surface: Surface, mapView?: MapViewState) => void;
   setMode: (mode: Mode) => void;
   setTheme: (theme: Theme) => void;
   setLiveWindow: (window: LiveWindow) => void;
@@ -133,6 +144,9 @@ export const useAppStore = create<AppState>()(
       paletteOpen: false,
       globeTouched: false,
       setGlobeTouched: () => set((s) => (s.globeTouched ? s : { globeTouched: true })),
+      surface: 'globe',
+      mapView: null,
+      setSurface: (surface, mapView) => set((s) => ({ surface, mapView: mapView ?? s.mapView })),
       setMode: (mode) => set({ mode }),
       setTheme: (theme) => {
         document.documentElement.dataset.theme = theme;
@@ -180,6 +194,8 @@ export const useAppStore = create<AppState>()(
         minMagnitude: s.minMagnitude,
         sortBy: s.sortBy,
         layers: s.layers,
+        surface: s.surface,
+        mapView: s.mapView,
       }),
       // Older saved preferences predate layers and the significance sort.
       migrate: (persisted) => ({

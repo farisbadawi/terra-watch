@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { globeController } from '../globe/controller';
+import { activeCamera } from '../globe/controller';
+import { switchSurface } from './switchSurface';
 import { useAppStore } from '../state/store';
 import { initialView } from './region';
 import type { HazardEvent } from '@terra/shared';
@@ -23,7 +24,7 @@ export function useShortcuts(events: readonly HazardEvent[]) {
       // Our popovers handle their own Escape. (Cesium keeps a hidden role=dialog credits box, so match ours only.)
       const popoverOpen = document.querySelector('[data-popover]') != null;
       const s = useAppStore.getState();
-      const engine = globeController.current;
+      const engine = activeCamera(s.surface);
 
       switch (e.key) {
         case 'Escape':
@@ -55,6 +56,14 @@ export function useShortcuts(events: readonly HazardEvent[]) {
         case '-':
         case '_':
           engine?.zoom(-1);
+          return;
+        case 'm':
+        case 'M':
+          switchSurface('map');
+          return;
+        case 'g':
+        case 'G':
+          switchSurface('globe');
           return;
         case 'n':
         case 'N':

@@ -1,8 +1,10 @@
 import { useCredits } from '../../lib/credits';
+import { useAppStore } from '../../state/store';
 
 /** Map style attribution, in the corner like every map: small, legible, out of the way. */
 export function MapCredits({ className = '' }: { className?: string }) {
   const credits = useCredits();
+  const surface = useAppStore((s) => s.surface);
   return (
     <p
       className={`rounded-md bg-[color-mix(in_oklab,var(--color-space)_55%,transparent)] px-2 py-1 text-[11px] leading-none text-ink-3 backdrop-blur-md ${className}`}
@@ -11,7 +13,11 @@ export function MapCredits({ className = '' }: { className?: string }) {
       <span className="mx-1.5 opacity-50" aria-hidden>
         ·
       </span>
-      <span>Imagery NASA, EOX</span>
+      <span>
+        {surface === 'map'
+          ? 'Map © OpenFreeMap, OpenMapTiles, OpenStreetMap contributors'
+          : 'Imagery NASA, EOX'}
+      </span>
     </p>
   );
 }

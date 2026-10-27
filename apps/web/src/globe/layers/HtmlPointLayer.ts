@@ -10,8 +10,8 @@ import {
 } from 'cesium';
 import type { HazardEvent, PictogramId } from '@terra/shared';
 import Supercluster from 'supercluster';
-import { PICTOGRAMS } from '../../design/pictograms';
 import { zoomForHeight } from '../camera';
+import { clusterElement, markerElement, onTap } from '../markerDom';
 
 /** What a pick on any point layer resolves to. */
 export type PointPick =
@@ -88,26 +88,6 @@ export function ageOpacity(ageMs: number): number {
   return 1 - 0.62 * t;
 }
 
-const INK = '#0b0d12';
-const svgCache = new Map<string, string>();
-
-/** A pictogram as an inline SVG string (same paths as the interface icons). */
-export function pictogramSvg(id: PictogramId, color = INK): string {
-  const key = `${id}:${color}`;
-  const hit = svgCache.get(key);
-  if (hit) return hit;
-  const parts = PICTOGRAMS[id]
-    .map((p) =>
-      p.stroke
-        ? `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="${p.stroke}" stroke-linecap="round" stroke-linejoin="round"/>`
-        : `<path d="${p.d}" fill="${color}"/>`,
-    )
-    .join('');
-  const svg = `<svg viewBox="0 0 256 256" aria-hidden="true" focusable="false">${parts}</svg>`;
-  svgCache.set(key, svg);
-  return svg;
-}
-
 const measure =
   typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
 /** Label width without touching layout: the label is 12 px semibold Inter with 7 px padding each side. */
@@ -115,13 +95,6 @@ function labelWidth(text: string): number {
   if (!measure) return text.length * 7 + 14;
   measure.font = "600 12px 'Inter Variable', ui-sans-serif, system-ui, sans-serif";
   return Math.ceil(measure.measureText(text).width) + 14;
-}
-
-/** Compact count label: "7", "48", "120", "1.2k". */
-export function clusterLabel(count: number): string {
-  if (count < 100) return String(count);
-  if (count < 1000) return String(Math.round(count / 10) * 10);
-  return `${(count / 1000).toFixed(count < 10_000 ? 1 : 0)}k`;
 }
 
 const scratchScreen = new Cartesian2();
@@ -226,38 +199,18 @@ export class HtmlPointLayer {
   }
 
   private markerElement(m: Marker): HTMLElement {
-    const { style, event } = m;
-    const el = document.createElement('div');
-    el.className = `tw-m tw-${style.tier}`;
-    if (style.live) el.classList.add('is-live');
-    if (style.severe) el.classList.add('is-severe');
-    if (style.spin) el.classList.add(style.spin > 0 ? 'spin-ccw' : 'spin-cw');
-    if (event.id === this.selectedId) el.classList.add('is-selected');
-    if (event.id === this.hoveredId) el.classList.add('is-hover');
-    el.style.setProperty('--c', style.color);
-    el.style.setProperty('--d', `${style.size}px`);
-    if (style.opacity < 1) el.style.setProperty('--o', String(Math.max(0.55, style.opacity)));
-    el.innerHTML =
-      style.tier === 'badge'
-        ? `<span class="tw-body"><span class="tw-disc">${pictogramSvg(style.glyph)}</span></span>`
-        : `<span class="tw-body"><span class="tw-disc"></span></span>`;
-    this.bind(el, { kind: 'event', id: event.id });
+    const el = markerElement(m.event, m.style, {
+      selected: m.event.id === this.selectedId,
+      hovered: m.event.id === this.hoveredId,
+    });
+    this.bind(el, { kind: 'event', id: m.event.id });
     return el;
   }
 
   private bind(el: HTMLElement, pick: PointPick) {
     // The engine forwards presses on markers to the globe canvas so drags still turn the globe, and
-    // Cesium then captures the pointer, so the browser's click lands on the canvas. Detect the tap
-    // here instead: a press and release that barely moved.
-    el.addEventListener('pointerdown', (down) => {
-      if (down.button !== 0) return;
-      const up = (e: PointerEvent) => {
-        window.removeEventListener('pointerup', up, true);
-        if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) <= 5)
-          this.options.onPick(pick);
-      };
-      window.addEventListener('pointerup', up, true);
-    });
+    // Cesium then captures the pointer, so the browser's click lands on the canvas: detect taps instead.
+    onTap(el, () => this.options.onPick(pick));
     el.addEventListener('pointerenter', () => {
       const item = this.items.find((i) => i.el === el);
       this.options.onHover(
@@ -298,13 +251,7 @@ export class HtmlPointLayer {
 
     const fragment = document.createDocumentFragment();
     for (const c of clusters) {
-      const size = 20 + Math.min(12, Math.log2(c.count) * 2.4);
-      const el = document.createElement('div');
-      el.className = 'tw-m tw-cluster';
-      el.style.setProperty('--c', this.options.clusterColor);
-      el.style.setProperty('--d', `${size}px`);
-      el.innerHTML = `<span class="tw-body"><span class="tw-disc">${clusterLabel(c.count)}</span></span>`;
-      el.setAttribute('aria-label', `${c.count} events`);
+      const { el, size } = clusterElement(c.count, this.options.clusterColor);
       this.bind(el, {
         kind: 'cluster',
         layer: this.options.name,
@@ -335,14 +282,11 @@ export class HtmlPointLayer {
       .sort((a, b) => a.style.size - b.style.size);
     for (const m of solo) {
       const el = this.markerElement(m);
-      let label: ScreenItem['label'] = null;
-      if (m.style.label) {
-        const span = document.createElement('span');
-        span.className = 'tw-label';
-        span.textContent = m.style.label;
-        el.appendChild(span);
-        label = { el: span, width: labelWidth(m.style.label), height: 20, shown: true };
-      }
+      const span = el.querySelector<HTMLElement>('.tw-label');
+      const label: ScreenItem['label'] =
+        span && m.style.label
+          ? { el: span, width: labelWidth(m.style.label), height: 20, shown: true }
+          : null;
       fragment.appendChild(el);
       const item: ScreenItem = {
         el,

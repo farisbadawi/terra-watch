@@ -13,6 +13,10 @@ import { LearnSheet } from './learn/LearnSheet';
 import { useAppStore } from './state/store';
 
 // Cesium is most of the bundle. Loading it lazily lets the splash paint immediately.
+const MapView = lazy(() =>
+  import('./components/map/MapView').then((m) => ({ default: m.MapView })),
+);
+
 const GlobeView = lazy(() =>
   import('./components/globe/GlobeView').then((m) => ({ default: m.GlobeView })),
 );
@@ -24,6 +28,10 @@ export function App() {
   const desktop = useIsDesktop();
   const events = useVisibleEvents();
   useShortcuts(events);
+  // The map loads the first time it is opened and then stays mounted for instant switching.
+  const surface = useAppStore((s) => s.surface);
+  const [mapOpened, setMapOpened] = useState(surface === 'map');
+  if (surface === 'map' && !mapOpened) setMapOpened(true);
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-space text-ink">
@@ -31,6 +39,11 @@ export function App() {
       <Suspense fallback={null}>
         <GlobeView />
       </Suspense>
+      {mapOpened && (
+        <Suspense fallback={null}>
+          <MapView />
+        </Suspense>
+      )}
       <AnimatePresence>{!globeReady && <Splash key="splash" />}</AnimatePresence>
       {globeReady && (desktop ? <DesktopChrome /> : <MobileChrome />)}
       <LearnHub />

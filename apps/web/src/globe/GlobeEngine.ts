@@ -115,13 +115,15 @@ export interface GlobeEngineOptions {
   onFatal?: (error: unknown) => void;
   /** The first time someone drags, scrolls, or pinches the globe (for the navigation hint). */
   onInteract?: () => void;
+  /** Wheel zoom past the closest the globe goes: hand off to the street level map. */
+  onZoomPastLimit?: () => void;
   /** Camera settled somewhere new (debounced). */
   onViewChange?: (view: ViewInfo) => void;
   /** A click on an SPC outlook area. */
   onOutlook?: (pick: Extract<AreaPick, { kind: 'outlook' }>) => void;
 }
 
-const MIN_ZOOM_DISTANCE = 1_500;
+const MIN_ZOOM_DISTANCE = 2_500;
 const MAX_ZOOM_DISTANCE = 45_000_000;
 const INTRO_START_HEIGHT = 48_000_000;
 const REGION_HEIGHT = 13_500_000;
@@ -392,7 +394,23 @@ export class GlobeEngine {
     canvas.addEventListener('pointerdown', down);
     window.addEventListener('pointerup', up);
     canvas.addEventListener('contextmenu', noMenu);
-    canvas.addEventListener('wheel', () => this.options.onInteract?.(), { passive: true });
+    let lastHandoff = 0;
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        this.options.onInteract?.();
+        const now = performance.now();
+        if (
+          e.deltaY < 0 &&
+          scene.camera.positionCartographic.height < MIN_ZOOM_DISTANCE * 1.8 &&
+          now - lastHandoff > 1000
+        ) {
+          lastHandoff = now;
+          this.options.onZoomPastLimit?.();
+        }
+      },
+      { passive: true },
+    );
     this.removeListeners.push(() => {
       canvas.removeEventListener('pointerdown', down);
       window.removeEventListener('pointerup', up);
@@ -748,6 +766,27 @@ export class GlobeEngine {
         duration: 0.9,
         easingFunction: EasingFunction.QUARTIC_IN_OUT,
       });
+  }
+
+  /** The point in the middle of the view and the camera height above it, for the map handoff. */
+  centerState(): { lat: number; lon: number; height: number } {
+    const { scene } = this.widget;
+    const { camera } = scene;
+    const center = new Cartesian2(scene.canvas.clientWidth / 2, scene.canvas.clientHeight / 2);
+    const target = camera.pickEllipsoid(center, Ellipsoid.WGS84);
+    const carto = target
+      ? Ellipsoid.WGS84.cartesianToCartographic(target)
+      : camera.positionCartographic;
+    return {
+      lat: CesiumMath.toDegrees(carto.latitude),
+      lon: CesiumMath.toDegrees(carto.longitude),
+      height: camera.positionCartographic.height,
+    };
+  }
+
+  /** Stops rendering while the map is on screen, so the hidden globe costs nothing. */
+  setPaused(paused: boolean) {
+    this.widget.useDefaultRenderLoop = !paused;
   }
 
   /** Puts the camera straight above a point (tests, deep links, and the map view handoff). */

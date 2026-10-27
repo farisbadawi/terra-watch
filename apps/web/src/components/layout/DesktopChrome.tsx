@@ -6,6 +6,7 @@ import { EmergencyBanner } from '../chrome/EmergencyBanner';
 import { MapControls } from '../chrome/MapControls';
 import { MapCredits } from '../chrome/MapCredits';
 import { NavigationHint } from '../chrome/NavigationHint';
+import { SurfaceSwitch } from '../chrome/SurfaceSwitch';
 import { Toolbar } from '../chrome/Toolbar';
 import { DetailPanelContent } from '../events/DetailPanelContent';
 import { LAYOUT } from '../globe/useGlobeInsets';
@@ -35,9 +36,10 @@ export function DesktopChrome() {
       </div>
 
       <div
-        className="pointer-events-none absolute top-gutter z-20 flex justify-center"
+        className="pointer-events-none absolute top-gutter z-20 flex flex-col items-center gap-2"
         style={{ left: LAYOUT.listWidth + LAYOUT.gutter * 2, right: 360 }}
       >
+        <SurfaceSwitch />
         <EmergencyBanner />
       </div>
 

@@ -1,0 +1,133 @@
+import { isAlert, type HazardEvent } from '@terra/shared';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { useEffect, useRef, useState } from 'react';
+import { useAllEvents, useFires, useSpcOutlook } from '../../data/queries';
+import { mapController } from '../../globe/controller';
+import type { HoverInfo } from '../../globe/GlobeEngine';
+import { mapEngineRef, switchSurface } from '../../lib/switchSurface';
+import { MapEngine } from '../../map/MapEngine';
+import { useAppStore } from '../../state/store';
+import { HoverCard } from '../globe/HoverCard';
+import { LAYOUT } from '../globe/useGlobeInsets';
+
+declare global {
+  interface Window {
+    /** The live map engine, for end to end tests. */
+    __terraMap?: MapEngine;
+  }
+}
+
+/** The flat, street level map. Mounted the first time it is opened, then kept alive for instant switches. */
+export function MapView() {
+  const container = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<MapEngine | null>(null);
+  const [hover, setHover] = useState<HoverInfo | null>(null);
+  const surface = useAppStore((s) => s.surface);
+  const theme = useAppStore((s) => s.theme);
+  const mode = useAppStore((s) => s.mode);
+  const layers = useAppStore((s) => s.layers);
+  const selectedId = useAppStore((s) => s.selectedId);
+  const highlightedId = useAppStore((s) => s.highlightedId);
+  const flyNonce = useAppStore((s) => s.flyNonce);
+  const events = useAllEvents();
+  const fires = useFires(layers.groups.fires && layers.detections);
+  const outlook = useSpcOutlook(layers.outlook);
+  const active = surface === 'map';
+
+  useEffect(() => {
+    if (!container.current) return;
+    const s = useAppStore.getState();
+    const engine = new MapEngine(container.current, {
+      theme: s.theme,
+      view: s.mapView ?? { lat: 30, lon: -40, zoom: 2.2 },
+      onSelect: (id) => s.select(id, { fly: false }),
+      onHover: (info) =>
+        setHover(
+          info
+            ? {
+                pick: info.pick.kind === 'event' ? info.pick : { kind: 'event', id: '' },
+                x: info.x,
+                y: info.y,
+              }
+            : null,
+        ),
+      onZoomOutPastLimit: () => switchSurface('globe'),
+      padding: () => {
+        const detail = useAppStore.getState().selectedId != null;
+        return {
+          top: LAYOUT.gutter + 48,
+          bottom: LAYOUT.gutter + 24,
+          left: window.innerWidth >= 1024 ? LAYOUT.listWidth + LAYOUT.gutter * 2 : 0,
+          right: detail && window.innerWidth >= 1024 ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : 72,
+        };
+      },
+    });
+    engineRef.current = engine;
+    mapEngineRef.current = engine;
+    window.__terraMap = engine;
+    mapController.current = {
+      zoom: (d) => engine.zoom(d),
+      resetNorth: () => engine.resetNorth(),
+      resetView: (t) => engine.flyTo(t.lat, t.lon, 4),
+      cameraState: () => engine.cameraState(),
+    };
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+      mapEngineRef.current = null;
+      mapController.current = null;
+      delete window.__terraMap;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    engineRef.current?.resize();
+    const v = useAppStore.getState().mapView;
+    if (v) engineRef.current?.jumpTo(v);
+  }, [active]);
+
+  useEffect(() => engineRef.current?.setTheme(theme), [theme]);
+  useEffect(() => engineRef.current?.setMode(mode), [mode]);
+  useEffect(() => engineRef.current?.setVisibility(layers), [layers]);
+  useEffect(() => engineRef.current?.setEvents(events as HazardEvent[]), [events]);
+  useEffect(() => engineRef.current?.setFires(fires.data ?? null), [fires.data]);
+  useEffect(() => engineRef.current?.setOutlook(outlook.data ?? null), [outlook.data]);
+  useEffect(() => engineRef.current?.setSelected(selectedId), [selectedId]);
+  useEffect(() => engineRef.current?.setHighlighted(highlightedId), [highlightedId]);
+  useEffect(() => {
+    if (!flyNonce || !active) return;
+    const id = useAppStore.getState().selectedId;
+    const event = id ? events.find((e) => e.id === id) : undefined;
+    if (event) engineRef.current?.flyToEvent(event);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flyNonce]);
+
+  const hovered =
+    hover?.pick.kind === 'event'
+      ? events.find((e) => e.id === (hover.pick as { id: string }).id)
+      : undefined;
+  const label = `Map showing ${events.filter((e) => !isAlert(e)).length} events. Drag to pan, scroll to zoom, right drag to rotate.`;
+
+  return (
+    <div
+      className="absolute inset-0 transition-opacity duration-300"
+      style={{
+        opacity: active ? 1 : 0,
+        visibility: active ? 'visible' : 'hidden',
+        pointerEvents: active ? 'auto' : 'none',
+      }}
+      aria-hidden={!active}
+    >
+      {/* MapLibre's stylesheet makes its container position: relative, so size it explicitly. */}
+      <div
+        ref={container}
+        style={{ width: '100%', height: '100%' }}
+        role="application"
+        aria-roledescription="interactive map"
+        aria-label={label}
+      />
+      {active && <HoverCard hover={hovered ? hover : null} event={hovered} fires={null} />}
+    </div>
+  );
+}

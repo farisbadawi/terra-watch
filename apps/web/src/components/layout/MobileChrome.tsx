@@ -1,8 +1,9 @@
-import { Home } from 'lucide-react';
+import { Globe2, Home, Map as MapIcon } from 'lucide-react';
 import { motion, type PanInfo } from 'motion/react';
 import { useState } from 'react';
 import { spring } from '../../design/motion';
-import { globeController } from '../../globe/controller';
+import { activeCamera } from '../../globe/controller';
+import { switchSurface } from '../../lib/switchSurface';
 import { initialView } from '../../lib/region';
 import { useAppStore } from '../../state/store';
 import { BrandMark } from '../chrome/Brand';
@@ -29,6 +30,7 @@ const heightFor = (snap: Snap, detail: boolean) =>
 export function MobileChrome() {
   const [snap, setSnap] = useState<Snap>('peek');
   const detailOpen = useAppStore((s) => s.selectedId != null);
+  const surface = useAppStore((s) => s.surface);
   const sheet = heightFor(snap, detailOpen);
 
   const onPanEnd = (_: unknown, info: PanInfo) => {
@@ -72,8 +74,21 @@ export function MobileChrome() {
       >
         <button
           type="button"
+          aria-label={surface === 'map' ? 'Show the globe' : 'Show the flat map'}
+          onClick={() => switchSurface(surface === 'map' ? 'globe' : 'map')}
+          className="flex size-11 items-center justify-center text-ink-2"
+        >
+          {surface === 'map' ? (
+            <Globe2 className="size-[18px]" />
+          ) : (
+            <MapIcon className="size-[18px]" />
+          )}
+        </button>
+        <span className="mx-2.5 h-px bg-line" aria-hidden />
+        <button
+          type="button"
           aria-label="Face north"
-          onClick={() => globeController.current?.resetNorth()}
+          onClick={() => activeCamera(surface)?.resetNorth()}
           className="flex size-11 items-center justify-center text-ink-2"
         >
           <svg viewBox="0 0 24 24" className="size-[22px]" aria-hidden>
@@ -85,7 +100,7 @@ export function MobileChrome() {
         <button
           type="button"
           aria-label="Back to your region"
-          onClick={() => globeController.current?.resetView(initialView())}
+          onClick={() => activeCamera(surface)?.resetView(initialView())}
           className="flex size-11 items-center justify-center text-ink-2"
         >
           <Home className="size-[18px]" />

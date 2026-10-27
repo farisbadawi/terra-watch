@@ -38,8 +38,9 @@ const TIPS = touch
 export function NavigationHint({ className = '' }: { className?: string }) {
   const introDone = useAppStore((s) => s.introDone);
   const touched = useAppStore((s) => s.globeTouched);
+  const onMap = useAppStore((s) => s.surface === 'map');
   const [dismissed, setDismissed] = useState(seen);
-  const show = introDone && !touched && !dismissed;
+  const show = introDone && !touched && !dismissed && !onMap;
 
   useEffect(() => {
     if (touched && !dismissed) remember();

@@ -1,0 +1,663 @@
+import {
+  HAZARDS,
+  isAlert,
+  isCyclone,
+  isStormReport,
+  type FiresResponse,
+  type HazardEvent,
+  type HazardGroup,
+  type SpcOutlookResponse,
+} from '@terra/shared';
+import maplibregl, {
+  type GeoJSONSource,
+  type Map as MapLibreMap,
+  type StyleSpecification,
+} from 'maplibre-gl';
+import Supercluster from 'supercluster';
+import type { LayerVisibility } from '../globe/GlobeEngine';
+import { clusterElement, markerElement, onTap } from '../globe/markerDom';
+import { alertStyle, coneStyle, pointStyle, type Mode } from '../globe/styles';
+import { token } from '../globe/sprites';
+import { unwrap, unwrapGeometry } from './geo';
+
+/** OpenFreeMap: OpenStreetMap vector tiles, free for any use including commercial, no key. */
+const STYLES = {
+  // Fiord: a readable dark style (the plain dark style hides streets at city scale).
+  dark: 'https://tiles.openfreemap.org/styles/fiord',
+  // Liberty: the full street map, with 3D buildings, transit, and points of interest.
+  light: 'https://tiles.openfreemap.org/styles/liberty',
+} as const;
+
+export interface MapView {
+  lat: number;
+  lon: number;
+  zoom: number;
+}
+
+export type MapPick =
+  | { kind: 'event'; id: string }
+  | { kind: 'cluster'; group: HazardGroup; clusterId: number; lon: number; lat: number };
+
+export interface MapEngineOptions {
+  theme: 'dark' | 'light';
+  view: MapView;
+  onSelect: (id: string | null) => void;
+  onHover: (info: { pick: MapPick; x: number; y: number } | null) => void;
+  /** The user kept zooming out past the whole world: hand back to the globe. */
+  onZoomOutPastLimit: (view: MapView) => void;
+  /** Padding the camera should leave for panels. */
+  padding: () => { top: number; right: number; bottom: number; left: number };
+}
+
+interface Placed {
+  marker: maplibregl.Marker;
+  el: HTMLElement;
+  label: HTMLElement | null;
+  labelWidth: number;
+  priority: number;
+  lngLat: [number, number];
+  size: number;
+}
+
+const GROUPS: HazardGroup[] = [
+  'other',
+  'floods',
+  'volcanoes',
+  'fires',
+  'storms',
+  'tornadoes',
+  'earthquakes',
+];
+const GROUP_COLOR: Record<HazardGroup, string> = {
+  earthquakes: 'earthquake',
+  tornadoes: 'tornado',
+  fires: 'wildfire',
+  storms: 'cyclone',
+  volcanoes: 'volcano',
+  floods: 'flood',
+  other: 'other',
+};
+
+const measure = document.createElement('canvas').getContext('2d');
+const labelWidth = (text: string) => {
+  if (!measure) return text.length * 7 + 14;
+  measure.font = "600 12px 'Inter Variable', ui-sans-serif, system-ui, sans-serif";
+  return Math.ceil(measure.measureText(text).width) + 14;
+};
+
+const empty = (): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: [] });
+
+/**
+ * The flat map: OpenStreetMap streets down to building level, with the same
+ * hazard markers as the globe (DOM, clustered, labels never overlapping) and
+ * warnings, cones, tracks, fires, and the SPC outlook as native map layers.
+ */
+export class MapEngine {
+  readonly map: MapLibreMap;
+  private events: HazardEvent[] = [];
+  private visibility: LayerVisibility | null = null;
+  private mode: Mode = 'explorer';
+  private selectedId: string | null = null;
+  private hoveredId: string | null = null;
+  private placed = new Map<string, Placed>();
+  private indexes = new Map<HazardGroup, Supercluster>();
+  /** Events that never cluster (strong, live, or selected), per group. */
+  private solo = new Map<HazardGroup, HazardEvent[]>();
+  private styleReady = false;
+  private fires: FiresResponse | null = null;
+  private outlook: SpcOutlookResponse | null = null;
+  private theme: 'dark' | 'light';
+  private destroyed = false;
+
+  constructor(
+    container: HTMLElement,
+    private readonly options: MapEngineOptions,
+  ) {
+    this.theme = options.theme;
+    this.map = new maplibregl.Map({
+      container,
+      style: STYLES[options.theme],
+      center: [options.view.lon, options.view.lat],
+      zoom: options.view.zoom,
+      minZoom: 1.2,
+      maxZoom: 19,
+      attributionControl: false,
+      dragRotate: true,
+      pitchWithRotate: true,
+      fadeDuration: 150,
+    });
+    this.map.on('style.load', () => {
+      this.styleReady = true;
+      this.installLayers();
+      this.refreshAreas();
+    });
+    this.map.on('moveend', () => this.refreshMarkers());
+    // Some OpenFreeMap styles reference icons their sprite does not include; answer with an empty one.
+    this.map.on('styleimagemissing', (e) => {
+      if (!this.map.hasImage(e.id))
+        this.map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+    });
+    this.map.on('move', () => this.placeLabels());
+    this.map.on('click', (e) => {
+      const hit = this.map.queryRenderedFeatures(e.point, { layers: this.interactiveLayers() });
+      const id = hit[0]?.properties?.id as string | undefined;
+      this.options.onSelect(id ?? null);
+    });
+    this.map.on('mousemove', (e) => {
+      const hit = this.map.queryRenderedFeatures(e.point, { layers: this.interactiveLayers() });
+      this.map.getCanvas().style.cursor = hit.length ? 'pointer' : '';
+    });
+    // Zooming out past the whole world hands back to the globe.
+    container.addEventListener(
+      'wheel',
+      (e) => {
+        if (e.deltaY > 0 && this.map.getZoom() <= 1.6) this.options.onZoomOutPastLimit(this.view());
+      },
+      { passive: true },
+    );
+  }
+
+  view(): MapView {
+    const c = this.map.getCenter();
+    return { lat: c.lat, lon: c.lng, zoom: this.map.getZoom() };
+  }
+
+  jumpTo(view: MapView) {
+    this.map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom, bearing: 0, pitch: 0 });
+  }
+
+  resize() {
+    this.map.resize();
+  }
+
+  setTheme(theme: 'dark' | 'light') {
+    if (theme === this.theme) return;
+    this.theme = theme;
+    this.styleReady = false;
+    this.map.setStyle(STYLES[theme]);
+  }
+
+  setMode(mode: Mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.rebuildIndexes();
+    this.refreshAreas();
+  }
+
+  setEvents(events: HazardEvent[]) {
+    this.events = events;
+    this.rebuildIndexes();
+    this.refreshAreas();
+  }
+
+  setVisibility(visibility: LayerVisibility) {
+    this.visibility = visibility;
+    this.rebuildIndexes();
+    this.refreshAreas();
+  }
+
+  setFires(fires: FiresResponse | null) {
+    this.fires = fires;
+    this.refreshFires();
+  }
+
+  setOutlook(outlook: SpcOutlookResponse | null) {
+    this.outlook = outlook;
+    this.refreshOutlook();
+  }
+
+  setSelected(id: string | null) {
+    if (this.selectedId) this.placed.get(this.selectedId)?.el.classList.remove('is-selected');
+    this.selectedId = id;
+    if (id) this.placed.get(id)?.el.classList.add('is-selected');
+    this.refreshMarkers();
+  }
+
+  setHighlighted(id: string | null) {
+    if (this.hoveredId) this.placed.get(this.hoveredId)?.el.classList.remove('is-hover');
+    this.hoveredId = id;
+    if (id) this.placed.get(id)?.el.classList.add('is-hover');
+    this.placeLabels();
+  }
+
+  flyToEvent(event: HazardEvent) {
+    const zoom = isAlert(event) ? 8 : isCyclone(event) ? 5 : Math.max(this.map.getZoom(), 6.5);
+    this.map.flyTo({
+      center: event.anchor,
+      zoom,
+      padding: this.options.padding(),
+      duration: 1400,
+      essential: true,
+    });
+  }
+
+  flyTo(lat: number, lon: number, zoom: number) {
+    this.map.flyTo({
+      center: [lon, lat],
+      zoom,
+      padding: this.options.padding(),
+      duration: 1400,
+      essential: true,
+    });
+  }
+
+  zoom(direction: 1 | -1) {
+    if (direction > 0) this.map.zoomIn({ duration: 260 });
+    else this.map.zoomOut({ duration: 260 });
+  }
+
+  resetNorth() {
+    this.map.easeTo({ bearing: 0, pitch: 0, duration: 500 });
+  }
+
+  /** Where north points on screen, clockwise from up, for the compass. */
+  cameraState(): { north: number; tilted: boolean } {
+    return { north: -this.map.getBearing(), tilted: this.map.getPitch() > 1 };
+  }
+
+  destroy() {
+    this.destroyed = true;
+    for (const p of this.placed.values()) p.marker.remove();
+    this.placed.clear();
+    this.map.remove();
+  }
+
+  /* ---------------------------------------------------------------- Areas */
+
+  private interactiveLayers() {
+    return ['tw-alerts-fill', 'tw-cones-fill', 'tw-track-points'].filter((id) =>
+      this.map.getLayer(id),
+    );
+  }
+
+  /** Our sources and layers, added again after every style change. Inserted under the style's labels. */
+  private installLayers() {
+    const map = this.map;
+    const firstLabel = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+    const add = (layer: Parameters<MapLibreMap['addLayer']>[0]) => map.addLayer(layer, firstLabel);
+    for (const id of [
+      'tw-outlook',
+      'tw-cones',
+      'tw-alerts',
+      'tw-tracks',
+      'tw-forecast',
+      'tw-fires',
+    ]) {
+      if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: empty() });
+    }
+    add({
+      id: 'tw-outlook-fill',
+      type: 'fill',
+      source: 'tw-outlook',
+      paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': 0.35 },
+    });
+    add({
+      id: 'tw-outlook-line',
+      type: 'line',
+      source: 'tw-outlook',
+      paint: { 'line-color': ['get', 'stroke'], 'line-width': 1.5 },
+    });
+    add({
+      id: 'tw-fires',
+      type: 'circle',
+      source: 'tw-fires',
+      paint: {
+        'circle-color': [
+          'step',
+          ['get', 'frp'],
+          '#b8361a',
+          10,
+          '#e8661a',
+          50,
+          '#ff9a3c',
+          200,
+          '#ffd27a',
+          800,
+          '#fff2cf',
+        ],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 1.6, 6, 3, 10, 5, 14, 7],
+        'circle-opacity': 0.85,
+        'circle-blur': 0.25,
+      },
+    });
+    add({
+      id: 'tw-cones-fill',
+      type: 'fill',
+      source: 'tw-cones',
+      paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'fillAlpha'] },
+    });
+    add({
+      id: 'tw-cones-line',
+      type: 'line',
+      source: 'tw-cones',
+      paint: {
+        'line-color': '#ffffff',
+        'line-opacity': 0.6,
+        'line-width': 1.5,
+        'line-dasharray': [2, 2],
+      },
+    });
+    add({
+      id: 'tw-alerts-fill',
+      type: 'fill',
+      source: 'tw-alerts',
+      paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'fillAlpha'] },
+    });
+    add({
+      id: 'tw-alerts-line',
+      type: 'line',
+      source: 'tw-alerts',
+      filter: ['!', ['get', 'dashed']],
+      paint: { 'line-color': ['get', 'outline'], 'line-width': ['get', 'width'] },
+    });
+    add({
+      id: 'tw-alerts-dash',
+      type: 'line',
+      source: 'tw-alerts',
+      filter: ['get', 'dashed'],
+      paint: { 'line-color': ['get', 'outline'], 'line-width': 1.5, 'line-dasharray': [3, 2] },
+    });
+    add({
+      id: 'tw-tracks',
+      type: 'line',
+      source: 'tw-tracks',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['case', ['get', 'forecast'], '#ffffff', ['get', 'color']],
+        'line-opacity': ['case', ['get', 'forecast'], 0.85, 0.8],
+        'line-width': 2,
+        'line-dasharray': ['case', ['get', 'forecast'], ['literal', [2, 2]], ['literal', [1, 0]]],
+      },
+    });
+    add({
+      id: 'tw-track-points',
+      type: 'circle',
+      source: 'tw-forecast',
+      paint: {
+        'circle-radius': 4,
+        'circle-color': '#f5f6f8',
+        'circle-stroke-color': ['get', 'color'],
+        'circle-stroke-width': 1.5,
+      },
+    });
+  }
+
+  private setData(id: string, data: GeoJSON.FeatureCollection) {
+    if (!this.styleReady) return;
+    (this.map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
+  }
+
+  private shows(e: HazardEvent): boolean {
+    const v = this.visibility;
+    if (!v) return true;
+    if (!v.groups[HAZARDS[e.hazardType].group]) return false;
+    if (isAlert(e)) return e.details.alertType === 'warning' ? v.warnings : v.watches;
+    if (isStormReport(e)) return v.stormReports;
+    return true;
+  }
+
+  private refreshAreas() {
+    if (!this.styleReady) return;
+    const alerts: GeoJSON.Feature[] = [];
+    const cones: GeoJSON.Feature[] = [];
+    const tracks: GeoJSON.Feature[] = [];
+    const forecast: GeoJSON.Feature[] = [];
+    const cyclone = token('--globe-hazard-cyclone', '#3bf0fc');
+    for (const e of this.events) {
+      if (!this.shows(e)) continue;
+      if (isAlert(e)) {
+        const s = alertStyle(e, this.mode);
+        alerts.push({
+          type: 'Feature',
+          geometry: e.geometry as GeoJSON.Geometry,
+          properties: {
+            id: e.id,
+            fill: s.fill,
+            fillAlpha: s.fillAlpha,
+            outline: s.outline,
+            width: Math.min(4, s.outlineWidth / 1.5),
+            dashed: !!s.dashed,
+          },
+        });
+      } else if (isCyclone(e)) {
+        const d = e.details;
+        if (d.cone) {
+          const s = coneStyle();
+          cones.push({
+            type: 'Feature',
+            geometry: unwrapGeometry(d.cone as GeoJSON.Geometry),
+            properties: { id: e.id, fill: s.fill, fillAlpha: s.fillAlpha },
+          });
+        }
+        // Unwrapped around the storm's own position, so its marker and its track line up.
+        const anchor = [e.anchor[0], e.anchor[1]];
+        const past = unwrap(
+          [...d.pastTrack.map((p) => [p.lon, p.lat]), anchor].reverse(),
+        ).reverse();
+        const future = unwrap([anchor, ...d.forecast.map((p) => [p.lon, p.lat])]);
+        if (past.length > 1)
+          tracks.push({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: past },
+            properties: { id: e.id, forecast: false, color: cyclone },
+          });
+        if (future.length > 1)
+          tracks.push({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: future },
+            properties: { id: e.id, forecast: true, color: cyclone },
+          });
+        for (const p of future.slice(1))
+          forecast.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: p },
+            properties: { id: e.id, color: cyclone },
+          });
+      }
+    }
+    // Watches first so warnings draw on top.
+    alerts.sort((a, b) => Number(!a.properties?.dashed) - Number(!b.properties?.dashed));
+    this.setData('tw-alerts', { type: 'FeatureCollection', features: alerts });
+    this.setData('tw-cones', { type: 'FeatureCollection', features: cones });
+    this.setData('tw-tracks', { type: 'FeatureCollection', features: tracks });
+    this.setData('tw-forecast', { type: 'FeatureCollection', features: forecast });
+    this.refreshFires();
+    this.refreshOutlook();
+  }
+
+  private refreshFires() {
+    const f = this.fires;
+    const on = !this.visibility || (this.visibility.groups.fires && this.visibility.detections);
+    if (!f || !on) return this.setData('tw-fires', empty());
+    const features: GeoJSON.Feature[] = [];
+    for (let i = 0; i < f.count; i++) {
+      const n = f.n[i] ?? 1;
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [f.lon[i]!, f.lat[i]!] },
+        properties: { frp: (f.frp[i] ?? 0) / (f.cellDeg > 0 ? Math.max(1, n) : 1) },
+      });
+    }
+    this.setData('tw-fires', { type: 'FeatureCollection', features });
+  }
+
+  private refreshOutlook() {
+    const o = this.outlook;
+    if (!o || !this.visibility?.outlook) return this.setData('tw-outlook', empty());
+    this.setData('tw-outlook', {
+      type: 'FeatureCollection',
+      features: o.categorical.map((f) => ({
+        type: 'Feature',
+        geometry: f.geometry as GeoJSON.Geometry,
+        properties: { fill: f.fill, stroke: f.stroke },
+      })),
+    });
+  }
+
+  /* -------------------------------------------------------------- Markers */
+
+  private rebuildIndexes() {
+    this.indexes.clear();
+    this.solo.clear();
+    const now = Date.now();
+    for (const group of GROUPS) {
+      const events = this.events.filter(
+        (e) => !isAlert(e) && HAZARDS[e.hazardType].group === group && this.shows(e),
+      );
+      const clusterable: HazardEvent[] = [];
+      const solo: HazardEvent[] = [];
+      for (const e of events)
+        (pointStyle(e, now, this.mode).clusterable && e.id !== this.selectedId
+          ? clusterable
+          : solo
+        ).push(e);
+      const index = new Supercluster({ radius: 40, maxZoom: 10, minPoints: 3 });
+      index.load(
+        clusterable.map((e) => ({
+          type: 'Feature' as const,
+          geometry: { type: 'Point' as const, coordinates: e.anchor as [number, number] },
+          properties: { id: e.id },
+        })),
+      );
+      this.indexes.set(group, index);
+      this.solo.set(group, solo);
+    }
+    this.refreshMarkers(true);
+  }
+
+  /** Recomputes clusters for the view and updates markers, reusing elements that did not change. */
+  private refreshMarkers(force = false) {
+    if (this.destroyed) return;
+    const zoom = Math.floor(this.map.getZoom());
+    const b = this.map.getBounds();
+    const bbox: [number, number, number, number] = [
+      Math.max(-180, b.getWest() - 5),
+      Math.max(-85, b.getSouth() - 5),
+      Math.min(180, b.getEast() + 5),
+      Math.min(85, b.getNorth() + 5),
+    ];
+    const byId = new Map(this.events.map((e) => [e.id, e]));
+    const now = Date.now();
+    const next = new Set<string>();
+    for (const group of GROUPS) {
+      const index = this.indexes.get(group);
+      if (!index) continue;
+      // Strong, live, and selected events are always on their own; the rest cluster.
+      for (const event of this.solo.get(group) ?? []) {
+        next.add(event.id);
+        if (!this.placed.has(event.id) || force) this.placeEvent(event, now);
+      }
+      for (const f of index.getClusters(bbox, zoom)) {
+        const props = f.properties as {
+          cluster?: boolean;
+          cluster_id?: number;
+          point_count?: number;
+          id?: string;
+        };
+        const [lon, lat] = f.geometry.coordinates as [number, number];
+        if (props.cluster) {
+          const key = `c:${group}:${zoom}:${props.cluster_id}`;
+          next.add(key);
+          if (!this.placed.has(key) || force)
+            this.placeCluster(key, group, props.cluster_id ?? 0, props.point_count ?? 0, lon, lat);
+        } else if (props.id) {
+          const event = byId.get(props.id);
+          if (!event) continue;
+          next.add(props.id);
+          if (!this.placed.has(props.id) || force) this.placeEvent(event, now);
+        }
+      }
+    }
+    for (const [key, p] of this.placed) {
+      if (!next.has(key)) {
+        p.marker.remove();
+        this.placed.delete(key);
+      }
+    }
+    this.placeLabels();
+  }
+
+  private placeEvent(event: HazardEvent, now: number) {
+    this.placed.get(event.id)?.marker.remove();
+    const style = pointStyle(event, now, this.mode);
+    const el = markerElement(event, style, {
+      selected: event.id === this.selectedId,
+      hovered: event.id === this.hoveredId,
+    });
+    el.style.position = 'absolute';
+    onTap(el, () => this.options.onSelect(event.id));
+    el.addEventListener('pointerenter', () => {
+      const p = this.map.project(event.anchor);
+      this.options.onHover({ pick: { kind: 'event', id: event.id }, x: p.x, y: p.y });
+    });
+    el.addEventListener('pointerleave', () => this.options.onHover(null));
+    const marker = new maplibregl.Marker({ element: el, anchor: 'top-left' })
+      .setLngLat(event.anchor)
+      .addTo(this.map);
+    const label = el.querySelector<HTMLElement>('.tw-label');
+    this.placed.set(event.id, {
+      marker,
+      el,
+      label,
+      labelWidth: style.label ? labelWidth(style.label) : 0,
+      priority: style.labelPriority ?? event.severity * 10,
+      lngLat: event.anchor,
+      size: style.size,
+    });
+  }
+
+  private placeCluster(
+    key: string,
+    group: HazardGroup,
+    clusterId: number,
+    count: number,
+    lon: number,
+    lat: number,
+  ) {
+    this.placed.get(key)?.marker.remove();
+    const { el, size } = clusterElement(
+      count,
+      token(`--globe-hazard-${GROUP_COLOR[group]}`, '#c2cbda'),
+    );
+    el.style.position = 'absolute';
+    onTap(el, () => {
+      const zoom =
+        this.indexes.get(group)?.getClusterExpansionZoom(clusterId) ?? this.map.getZoom() + 2;
+      this.map.easeTo({ center: [lon, lat], zoom: Math.min(16, zoom + 0.5), duration: 600 });
+    });
+    const marker = new maplibregl.Marker({ element: el, anchor: 'top-left' })
+      .setLngLat([lon, lat])
+      .addTo(this.map);
+    this.placed.set(key, {
+      marker,
+      el,
+      label: null,
+      labelWidth: 0,
+      priority: 0,
+      lngLat: [lon, lat],
+      size,
+    });
+  }
+
+  /** Labels never overlap: strongest first (selected and hovered win), each only where it fits. */
+  private placeLabels() {
+    const withLabels = [...this.placed.entries()].filter(([, p]) => p.label);
+    if (!withLabels.length) return;
+    const rank = ([id, p]: [string, Placed]) =>
+      p.priority + (id === this.selectedId ? 2000 : id === this.hoveredId ? 1000 : 0);
+    withLabels.sort((a, b) => rank(b) - rank(a));
+    const boxes: Array<[number, number, number, number]> = [];
+    for (const [, p] of withLabels) {
+      const at = this.map.project(p.lngLat);
+      const x0 = at.x + p.size / 2 + 4;
+      const x1 = x0 + p.labelWidth + 4;
+      const y0 = at.y - 12;
+      const y1 = at.y + 12;
+      const clear = boxes.every(([a0, b0, a1, b1]) => x1 < a0 || x0 > a1 || y1 < b0 || y0 > b1);
+      p.label!.style.visibility = clear ? '' : 'hidden';
+      if (clear) boxes.push([x0, y0, x1, y1]);
+    }
+  }
+}
+
+export type { StyleSpecification };

@@ -1,6 +1,7 @@
 import { Home, Minus, Plus } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { globeController } from '../../globe/controller';
+import { activeCamera } from '../../globe/controller';
+import { useAppStore } from '../../state/store';
 import { initialView } from '../../lib/region';
 import { usePrefersReducedMotion } from '../../lib/hooks';
 import { cn } from '../ui/cn';
@@ -49,7 +50,7 @@ function Compass() {
     let raf = 0;
     let last = '';
     const tick = () => {
-      const view = globeController.current?.cameraState();
+      const view = activeCamera(useAppStore.getState().surface)?.cameraState();
       if (view && needle.current) {
         const key = view.north.toFixed(1);
         if (key !== last) {
@@ -67,7 +68,7 @@ function Compass() {
       <button
         type="button"
         aria-label="Face north and reset tilt"
-        onClick={() => globeController.current?.resetNorth(!reduced)}
+        onClick={() => activeCamera(useAppStore.getState().surface)?.resetNorth(!reduced)}
         className="group duration-fast flex size-10 items-center justify-center text-ink-2 transition-colors hover:bg-hover hover:text-ink"
       >
         <svg
@@ -106,7 +107,7 @@ export function MapControls() {
         <ControlButton
           label="Zoom in"
           shortcut="+"
-          onClick={() => globeController.current?.zoom(1)}
+          onClick={() => activeCamera(useAppStore.getState().surface)?.zoom(1)}
         >
           <Plus className="size-[18px]" />
         </ControlButton>
@@ -114,7 +115,7 @@ export function MapControls() {
         <ControlButton
           label="Zoom out"
           shortcut="-"
-          onClick={() => globeController.current?.zoom(-1)}
+          onClick={() => activeCamera(useAppStore.getState().surface)?.zoom(-1)}
         >
           <Minus className="size-[18px]" />
         </ControlButton>
@@ -129,7 +130,7 @@ export function MapControls() {
         <ControlButton
           label="Back to your region"
           shortcut="0"
-          onClick={() => globeController.current?.resetView(initialView())}
+          onClick={() => activeCamera(useAppStore.getState().surface)?.resetView(initialView())}
         >
           <Home className="size-[18px]" />
         </ControlButton>
