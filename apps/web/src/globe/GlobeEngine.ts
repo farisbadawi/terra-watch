@@ -149,6 +149,9 @@ export class GlobeEngine {
   /** DOM layer above the canvas for markers, clusters, and labels. */
   private readonly overlay: HTMLDivElement;
   private cityLights: ImageryLayer | null = null;
+  private dayLayers: ImageryLayer[] = [];
+  private dark = true;
+  private lastNightBlend = -1;
   private readonly alerts: AreaLayer;
   private readonly cones: AreaLayer;
   private readonly outlook: AreaLayer;
@@ -186,6 +189,12 @@ export class GlobeEngine {
   private dragging = false;
   /** A press forwarded from a marker: the globe should not also treat it as a click on empty space. */
   private suppressNextClick = false;
+  private readonly lastPickCamera = new Cartesian3();
+  private lastPickAt = 0;
+  /** The view the overlay was last laid out for; nothing moves, nothing is recomputed. */
+  private readonly lastOverlayView = new Matrix4();
+  private overlayDirty = true;
+  private lastOverlaySize = 0;
   private frame = 0;
   private destroyed = false;
   private readonly quality = new AdaptiveQuality();
@@ -208,7 +217,8 @@ export class GlobeEngine {
       creditContainer: credits,
       useBrowserRecommendedResolution: false,
       orderIndependentTranslucency: false,
-      msaaSamples: 4,
+      // 4x on standard screens; 2x on Retina, where the pixels are small enough already.
+      msaaSamples: (window.devicePixelRatio || 1) >= 2 ? 2 : 4,
       showRenderLoopErrors: false,
       contextOptions: {
         webgl: { alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false },
@@ -230,14 +240,17 @@ export class GlobeEngine {
     globe.imageryLayers.add(imagery.sentinel);
     globe.imageryLayers.add(imagery.cityLights);
     this.cityLights = imagery.cityLights;
+    this.dayLayers = [imagery.blueMarble, imagery.sentinel];
     globe.baseColor = Color.fromCssColorString('#0a1424');
     globe.enableLighting = true;
     globe.showGroundAtmosphere = true;
     globe.dynamicAtmosphereLighting = true;
     globe.dynamicAtmosphereLightingFromSun = true;
-    // Keep a visible terminator all the way down to city scale (Cesium fades lighting out by default).
-    globe.lightingFadeOutDistance = R + 40_000;
-    globe.lightingFadeInDistance = R + 400_000;
+    // Day and night from space; close up, always daylight (like Google Earth), because the night
+    // imagery is 500 m city lights that smear into glow at street scale. Fully lit below 1,500 km
+    // altitude, the real terminator again above 4,000 km.
+    globe.lightingFadeOutDistance = R + 1_500_000;
+    globe.lightingFadeInDistance = R + 4_000_000;
     // Cesium swaps in dark ground atmosphere for the night side when the camera is far out, which
     // hides city lights. Pushing both distances beyond any camera height keeps the night imagery.
     globe.nightFadeOutDistance = 1e9;
@@ -267,8 +280,8 @@ export class GlobeEngine {
     controller.maximumZoomDistance = MAX_ZOOM_DISTANCE;
     controller.inertiaSpin = 0.9;
     controller.inertiaTranslate = 0.9;
-    controller.inertiaZoom = 0.72;
-    controller.zoomFactor = 4;
+    controller.inertiaZoom = 0.8;
+    controller.zoomFactor = 5.5;
     controller.maximumTiltAngle = CesiumMath.toRadians(72);
     controller.enableLook = false;
     controller.rotateEventTypes = CameraEventType.LEFT_DRAG;
@@ -281,6 +294,11 @@ export class GlobeEngine {
       { eventType: CameraEventType.LEFT_DRAG, modifier: KeyboardEventModifier.SHIFT },
     ];
 
+    // The globe is a smooth ellipsoid, so the camera never needs depth buffer picks. Those read
+    // pixels back from the GPU on every drag and wheel event and stall the frame.
+    scene.useDepthPicking = false;
+    scene.pickTranslucentDepth = false;
+
     scene.primitives.add(createLimbGlow());
     const reducedMotion = options.reducedMotion;
     // Draw order: areas under tracks under fires under markers.
@@ -291,7 +309,12 @@ export class GlobeEngine {
     this.overlay = document.createElement('div');
     this.overlay.className = 'tw-overlay';
     container.appendChild(this.overlay);
-    this.tracks = new TrackLayer(scene, token('--globe-hazard-cyclone', '#3bf0fc'), this.overlay);
+    this.tracks = new TrackLayer(
+      scene,
+      token('--globe-hazard-cyclone', '#3bf0fc'),
+      this.overlay,
+      (id) => this.options.onSelect?.(id),
+    );
     this.fires = new FireLayer(scene);
     // Gestures that start on a marker still move the globe: forward them to the canvas.
     const forwardDown = (e: PointerEvent) => {
@@ -433,15 +456,18 @@ export class GlobeEngine {
   }
 
   setSelected(id: string | null) {
+    this.overlayDirty = true;
     for (const layer of this.points.values()) layer.setSelected(layer.has(id ?? '') ? id : null);
   }
 
   /** Hover coming from the UI (the list), mirrored on the globe. */
   setHighlighted(id: string | null) {
+    this.overlayDirty = true;
     for (const layer of this.points.values()) layer.setHovered(id ?? this.hovered);
   }
 
   private refresh() {
+    this.overlayDirty = true;
     const v = this.visibility;
     const byGroup = new Map<HazardGroup, HazardEvent[]>(POINT_GROUPS.map((g) => [g, []]));
     const alertItems: AreaItem[] = [];
@@ -724,6 +750,14 @@ export class GlobeEngine {
       });
   }
 
+  /** Puts the camera straight above a point (tests, deep links, and the map view handoff). */
+  jumpTo(lat: number, lon: number, height: number) {
+    this.widget.scene.camera.setView({
+      destination: Cartesian3.fromDegrees(lon, lat, height),
+      orientation: { heading: 0, pitch: -CesiumMath.PI_OVER_TWO, roll: 0 },
+    });
+  }
+
   /** Double click: glide in toward the point under the pointer. */
   private zoomTowards(position: Cartesian2) {
     const { camera } = this.widget.scene;
@@ -815,7 +849,8 @@ export class GlobeEngine {
     // The dark theme keeps the real terminator for the current time.
     scene.globe.enableLighting = dark;
     scene.globe.dynamicAtmosphereLighting = dark;
-    if (this.cityLights) this.cityLights.show = dark;
+    this.dark = dark;
+    this.lastNightBlend = -1;
     // In light mode the canvas is transparent and a pale studio sky shows through from CSS.
     scene.backgroundColor = dark ? Color.BLACK : Color.TRANSPARENT;
     if (scene.skyAtmosphere) scene.skyAtmosphere.brightnessShift = dark ? 0.02 : -0.08;
@@ -887,16 +922,56 @@ export class GlobeEngine {
     else this.options.onSelect?.(pick.id);
   }
 
+  /**
+   * Night only exists from space. The city lights layer is 500 m imagery brightened to glow from
+   * orbit, so it fades out between 4,000 and 1,500 km altitude, and the day imagery comes back to
+   * full brightness, matching the lighting fade. Close up is always the daylight satellite map.
+   */
+  private updateNightBlend() {
+    const h = this.widget.scene.camera.positionCartographic.height;
+    const t = this.dark ? Math.min(1, Math.max(0, (h - 1_500_000) / 2_500_000)) : 0;
+    const blend = Math.round(t * 100) / 100;
+    if (blend === this.lastNightBlend) return;
+    this.lastNightBlend = blend;
+    if (this.cityLights) {
+      this.cityLights.show = blend > 0;
+      this.cityLights.nightAlpha = blend;
+    }
+    for (const layer of this.dayLayers) layer.nightAlpha = 1 - 0.38 * blend;
+  }
+
   private preUpdate() {
     this.frame++;
+    this.updateNightBlend();
     const time = performance.now();
-    for (const layer of this.points.values()) layer.update();
-    this.layoutOverlay();
+    const view = this.widget.scene.camera.viewMatrix;
+    const canvas = this.widget.scene.canvas;
+    const size = canvas.clientWidth * 10_000 + canvas.clientHeight;
+    const moved =
+      !Matrix4.equalsEpsilon(view, this.lastOverlayView, 1e-9) || size !== this.lastOverlaySize;
+    this.lastOverlaySize = size;
+    if (moved || this.overlayDirty) {
+      Matrix4.clone(view, this.lastOverlayView);
+      this.overlayDirty = false;
+      for (const layer of this.points.values()) layer.update();
+      this.layoutOverlay();
+    }
     this.alerts.update(time);
     this.tracks.update(window.devicePixelRatio || 1);
     this.fires.update();
-    // Picking costs a render pass, so hover is resolved at most every other frame.
-    if (this.pointerDirty && this.pointer && this.frame % 2 === 0) {
+    // Picking reads pixels back from the GPU, so hover over areas and fires is resolved only once
+    // the pointer rests on a still globe (markers are DOM and hover on their own).
+    const camera = this.widget.scene.camera;
+    const still = Cartesian3.equalsEpsilon(camera.positionWC, this.lastPickCamera, 0, 1);
+    Cartesian3.clone(camera.positionWC, this.lastPickCamera);
+    if (
+      this.pointerDirty &&
+      this.pointer &&
+      still &&
+      !this.dragging &&
+      time - this.lastPickAt > 90
+    ) {
+      this.lastPickAt = time;
       this.pointerDirty = false;
       const pick = this.pick(this.pointer);
       if (pick) this.setHover({ pick, x: this.pointer.x, y: this.pointer.y });
@@ -912,6 +987,7 @@ export class GlobeEngine {
   }
 
   private setHover(info: HoverInfo | null) {
+    this.overlayDirty = true;
     const id = info?.pick.kind === 'event' ? info.pick.id : null;
     this.hovered = id;
     for (const layer of this.points.values()) layer.setHovered(id);

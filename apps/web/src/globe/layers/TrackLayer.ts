@@ -46,6 +46,7 @@ export class TrackLayer {
     private readonly scene: Scene,
     private readonly color: string,
     container: HTMLElement,
+    private readonly onPick: (cycloneId: string) => void,
   ) {
     this.root = document.createElement('div');
     this.root.className = 'tw-track-points';
@@ -93,6 +94,15 @@ export class TrackLayer {
         el.className = 'tw-stage';
         el.dataset.letter = stageLetter(p);
         el.title = `${c.title}: forecast for ${new Date(p.time).toUTCString().slice(0, 22)} UTC`;
+        el.addEventListener('pointerdown', (down) => {
+          if (down.button !== 0) return;
+          const up = (e: PointerEvent) => {
+            window.removeEventListener('pointerup', up, true);
+            if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) <= 5)
+              this.onPick(c.id);
+          };
+          window.addEventListener('pointerup', up, true);
+        });
         this.root.appendChild(el);
         this.points.push({ el, position: Cartesian3.fromDegrees(p.lon, p.lat, 0), last: '' });
       }

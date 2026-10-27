@@ -1,11 +1,4 @@
-import {
-  BillboardCollection,
-  BlendOption,
-  Cartesian3,
-  Color,
-  type Billboard,
-  type Scene,
-} from 'cesium';
+import { BillboardCollection, BlendOption, Cartesian3, Color, type Scene } from 'cesium';
 import type { FiresResponse } from '@terra/shared';
 import { haloSprite } from '../sprites';
 
@@ -22,13 +15,13 @@ export function fireColor(frp: number): string {
 /**
  * NASA FIRMS detections as soft glows. At planet scale each glow is a grid
  * cell (sized by how many detections it holds); zoomed in, each is one 375 m
- * satellite pixel. Horizon culling runs only when the camera moves.
+ * satellite pixel. The GPU depth test hides the far side, so nothing runs per frame.
  */
+const FIRE_EYE_OFFSET = new Cartesian3(0, 0, -3000);
+
 export class FireLayer {
   private readonly collection: BillboardCollection;
-  private items: Array<{ billboard: Billboard; normal: Cartesian3 }> = [];
   private visible = true;
-  private lastCamera = new Cartesian3();
 
   constructor(private readonly scene: Scene) {
     this.collection = scene.primitives.add(
@@ -43,7 +36,6 @@ export class FireLayer {
 
   setFires(data: FiresResponse | null) {
     this.collection.removeAll();
-    this.items = [];
     if (!data) return;
     const binned = data.cellDeg > 0;
     for (let i = 0; i < data.count; i++) {
@@ -55,37 +47,21 @@ export class FireLayer {
         ? Math.min(26, 6 + Math.log2(n + 1) * 3)
         : Math.min(18, 5 + Math.log10(1 + frp) * 4);
       const position = Cartesian3.fromDegrees(lon, lat, 0);
-      const billboard = this.collection.add({
+      this.collection.add({
         position,
         image: haloSprite(fireColor(binned ? frp / Math.max(1, n) : frp)),
         width: size,
         height: size,
         color: Color.WHITE.withAlpha(data.confidence[i] === 0 ? 0.45 : 0.9),
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        // Lifted toward the eye so the surface never clips it, while the planet still hides the far side.
+        eyeOffset: FIRE_EYE_OFFSET,
         id: { kind: 'fire', index: i },
       });
-      this.items.push({ billboard, normal: Cartesian3.normalize(position, new Cartesian3()) });
     }
-    Cartesian3.clone(Cartesian3.ZERO, this.lastCamera);
   }
 
-  /** Hides detections behind the horizon. Skipped while the camera is still. */
-  update() {
-    if (!this.visible || this.items.length === 0) return;
-    const cam = this.scene.camera.positionWC;
-    if (Cartesian3.equalsEpsilon(cam, this.lastCamera, 0, 500)) return;
-    Cartesian3.clone(cam, this.lastCamera);
-    const dist = Cartesian3.magnitude(cam);
-    const cx = cam.x / dist;
-    const cy = cam.y / dist;
-    const cz = cam.z / dist;
-    // A surface point is visible when the angle to the camera is inside the horizon cone.
-    const limit = 6371000 / dist;
-    for (const it of this.items) {
-      const dot = it.normal.x * cx + it.normal.y * cy + it.normal.z * cz;
-      it.billboard.show = dot > limit;
-    }
-  }
+  /** Nothing per frame: the depth test hides detections on the far side of the planet. */
+  update() {}
 
   destroy() {
     this.scene.primitives.remove(this.collection);
