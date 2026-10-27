@@ -17,7 +17,7 @@ import {
   type SpcOutlookResponse,
   type StatusResponse,
 } from '@terra/shared';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
@@ -89,3 +89,16 @@ export const fetchMesoscale = (signal?: AbortSignal): Promise<MesoscaleResponse>
 
 export const fetchPlaces = (q: string, signal?: AbortSignal): Promise<GeocodeResponse> =>
   get(`/geocode?q=${encodeURIComponent(q)}`, geocodeResponseSchema, signal);
+
+const weatherFramesSchema = z.object({
+  layer: z.string(),
+  frames: z.array(z.object({ time: z.string(), key: z.string() })),
+});
+
+/** Frame times of one gateway weather tile layer, oldest first. */
+export const fetchWeatherFrames = (layer: string, count: number, signal?: AbortSignal) =>
+  get(
+    `/weather/frames?layer=${encodeURIComponent(layer)}&count=${count}`,
+    weatherFramesSchema,
+    signal,
+  );

@@ -1,6 +1,8 @@
 import { isEarthquake, type EarthquakeEvent, type HazardEvent } from '@terra/shared';
 import { keepPreviousData, QueryClient, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { alignFrames } from '../map/WeatherController';
+import type { WeatherLayerDef } from '../map/weatherCatalog';
 import { useAppStore } from '../state/store';
 import {
   fetchEarthquakes,
@@ -11,6 +13,7 @@ import {
   fetchPlaces,
   fetchSpcOutlook,
   fetchStatus,
+  fetchWeatherFrames,
 } from './api';
 
 export const queryClient = new QueryClient({
@@ -132,5 +135,28 @@ export function useSourceStatus() {
     queryFn: ({ signal }) => fetchStatus(signal),
     refetchInterval: 30_000,
     staleTime: 15_000,
+  });
+}
+
+/** Frames of a weather layer, every source lined up on one timeline. Refreshed every few minutes. */
+export function useWeatherFrames(def: WeatherLayerDef | null) {
+  return useQuery({
+    queryKey: ['weather-frames', def?.id],
+    enabled: def != null && def.kind === 'raster',
+    refetchInterval: def?.timeline === 'daily' ? 30 * 60_000 : 3 * 60_000,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      const layer = def!;
+      const results = await Promise.allSettled(
+        layer.sources.map((s) => fetchWeatherFrames(s.tile, layer.frames + 6, signal)),
+      );
+      const bySource: Record<string, Array<{ time: string; key: string }>> = {};
+      layer.sources.forEach((s, i) => {
+        const r = results[i];
+        if (r?.status === 'fulfilled') bySource[s.tile] = r.value.frames;
+      });
+      return alignFrames(layer, bySource).slice(-layer.frames);
+    },
   });
 }

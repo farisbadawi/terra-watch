@@ -8,7 +8,9 @@ import { createHttpClient, type FetchLike } from './lib/http';
 import { registerEventRoutes } from './routes/events';
 import { registerLiveRoutes } from './routes/live';
 import { registerStatusRoutes } from './routes/status';
+import { registerTileRoutes } from './routes/tiles';
 import { createLiveSources } from './sources/live';
+import { createTileSource } from './sources/tiles/source';
 import { createUsgsSource } from './sources/usgs/source';
 
 export interface AppOptions {
@@ -45,6 +47,14 @@ export async function buildApp({ env, fetch, now = Date.now, logger }: AppOption
   registerEventRoutes(app, { usgs });
   registerLiveRoutes(app, { live });
   registerStatusRoutes(app, { health });
+  registerTileRoutes(app, {
+    tiles: createTileSource({
+      fetch: fetch ?? globalThis.fetch,
+      cache,
+      userAgent: env.DATA_USER_AGENT,
+      now,
+    }),
+  });
 
   app.decorate('warm', () => live.warm());
   return app;

@@ -7,6 +7,7 @@ import { MapControls } from '../chrome/MapControls';
 import { MapCredits } from '../chrome/MapCredits';
 import { NavigationHint } from '../chrome/NavigationHint';
 import { SurfaceSwitch } from '../chrome/SurfaceSwitch';
+import { WeatherTimeline } from '../map/WeatherTimeline';
 import { Toolbar } from '../chrome/Toolbar';
 import { DetailPanelContent } from '../events/DetailPanelContent';
 import { LAYOUT } from '../globe/useGlobeInsets';
@@ -14,6 +15,8 @@ import { Sidebar } from '../sidebar/Sidebar';
 
 export function DesktopChrome() {
   const detailOpen = useAppStore((s) => s.selectedId != null);
+  const surface = useAppStore((s) => s.surface);
+  const weather = useAppStore((s) => s.weather);
   const reduced = usePrefersReducedMotion();
   const delay = (i: number) => (reduced ? 0 : intro.chromeDelay + i * intro.chromeStagger);
   const right = detailOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : LAYOUT.gutter;
@@ -64,7 +67,7 @@ export function DesktopChrome() {
         className="pointer-events-none absolute bottom-6 z-10 flex justify-center"
         style={{ left: LAYOUT.listWidth + LAYOUT.gutter * 2, right: right + 64 }}
       >
-        <NavigationHint />
+        {surface === 'map' && weather ? <WeatherTimeline /> : <NavigationHint />}
       </div>
 
       <motion.div

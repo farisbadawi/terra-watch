@@ -1,4 +1,19 @@
-import { Layers } from 'lucide-react';
+import {
+  Ban,
+  CloudLightning,
+  Cloudy,
+  Droplets,
+  Flame,
+  Layers,
+  Radar,
+  Satellite,
+  Snowflake,
+  Thermometer,
+  Waves,
+  Wind,
+  type LucideIcon,
+} from 'lucide-react';
+import { WEATHER_LAYERS, type WeatherLayerId } from '../../map/weatherCatalog';
 import { useAppStore } from '../../state/store';
 import { cn } from '../ui/cn';
 import { Popover } from '../ui/Popover';
@@ -19,10 +34,26 @@ const BASES = [
   },
 ] as const;
 
+const ICONS: Record<WeatherLayerId, LucideIcon> = {
+  satellite: Satellite,
+  clouds: Cloudy,
+  infrared: Thermometer,
+  radar: Radar,
+  rain: Droplets,
+  lightning: CloudLightning,
+  snow: Snowflake,
+  smoke: Flame,
+  sea: Waves,
+  wind: Wind,
+  temperature: Wind,
+};
+
 /** Base map and weather layers for the flat map. */
 export function MapLayersButton() {
   const base = useAppStore((s) => s.mapBase);
   const setBase = useAppStore((s) => s.setMapBase);
+  const weather = useAppStore((s) => s.weather);
+  const setWeather = useAppStore((s) => s.setWeather);
   return (
     <Popover
       label="Map layers"
@@ -73,6 +104,42 @@ export function MapLayersButton() {
             </button>
           );
         })}
+      </div>
+
+      <h2 className="eyebrow mt-5">Weather</h2>
+      <div className="mt-2 flex flex-col" role="radiogroup" aria-label="Weather layer">
+        {[{ id: null, label: 'None', hint: 'Just the map and hazards' }, ...WEATHER_LAYERS].map(
+          (l) => {
+            const on = weather === l.id;
+            const Icon = l.id ? ICONS[l.id] : Ban;
+            return (
+              <button
+                key={l.id ?? 'none'}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setWeather(l.id)}
+                className={cn(
+                  'duration-fast flex items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors',
+                  on ? 'bg-active' : 'hover:bg-hover',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex size-8 shrink-0 items-center justify-center rounded-lg shadow-[inset_0_0_0_1px_var(--color-line)]',
+                    on ? 'bg-accent text-accent-ink' : 'bg-surface-raised text-ink-2',
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-ink">{l.label}</span>
+                  <span className="block text-xs leading-snug text-ink-3">{l.hint}</span>
+                </span>
+              </button>
+            );
+          },
+        )}
       </div>
     </Popover>
   );

@@ -1,11 +1,12 @@
 import { isAlert, type HazardEvent } from '@terra/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
-import { useAllEvents, useFires, useSpcOutlook } from '../../data/queries';
+import { useAllEvents, useFires, useSpcOutlook, useWeatherFrames } from '../../data/queries';
 import { mapController } from '../../globe/controller';
 import type { HoverInfo } from '../../globe/GlobeEngine';
 import { mapEngineRef, switchSurface } from '../../lib/switchSurface';
 import { MapEngine } from '../../map/MapEngine';
+import { weatherLayer } from '../../map/weatherCatalog';
 import { useAppStore } from '../../state/store';
 import { HoverCard } from '../globe/HoverCard';
 import { LAYOUT } from '../globe/useGlobeInsets';
@@ -34,6 +35,9 @@ export function MapView() {
   const fires = useFires(layers.groups.fires && layers.detections);
   const outlook = useSpcOutlook(layers.outlook);
   const active = surface === 'map';
+  const weatherDef = weatherLayer(useAppStore((s) => s.weather));
+  const weatherFrame = useAppStore((s) => s.weatherFrame);
+  const weatherFrames = useWeatherFrames(active ? weatherDef : null);
 
   useEffect(() => {
     if (!container.current) return;
@@ -90,6 +94,14 @@ export function MapView() {
 
   useEffect(() => engineRef.current?.setTheme(theme), [theme]);
   useEffect(() => engineRef.current?.setBase(mapBase), [mapBase]);
+  useEffect(
+    () => engineRef.current?.setWeather(weatherDef, weatherFrames.data ?? []),
+    [weatherDef, weatherFrames.data],
+  );
+  useEffect(
+    () => engineRef.current?.showWeatherFrame(weatherFrame),
+    [weatherFrame, weatherFrames.data],
+  );
   useEffect(() => engineRef.current?.setMode(mode), [mode]);
   useEffect(() => engineRef.current?.setVisibility(layers), [layers]);
   useEffect(() => engineRef.current?.setEvents(events as HazardEvent[]), [events]);

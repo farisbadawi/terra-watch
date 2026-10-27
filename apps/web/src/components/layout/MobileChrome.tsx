@@ -10,6 +10,7 @@ import { BrandMark } from '../chrome/Brand';
 import { EmergencyBanner } from '../chrome/EmergencyBanner';
 import { MapCredits } from '../chrome/MapCredits';
 import { NavigationHint } from '../chrome/NavigationHint';
+import { WeatherTimeline } from '../map/WeatherTimeline';
 import { Toolbar } from '../chrome/Toolbar';
 import { DetailPanelContent } from '../events/DetailPanelContent';
 import { LAYOUT } from '../globe/useGlobeInsets';
@@ -31,6 +32,7 @@ export function MobileChrome() {
   const [snap, setSnap] = useState<Snap>('peek');
   const detailOpen = useAppStore((s) => s.selectedId != null);
   const surface = useAppStore((s) => s.surface);
+  const weather = useAppStore((s) => s.weather);
   const sheet = heightFor(snap, detailOpen);
 
   const onPanEnd = (_: unknown, info: PanInfo) => {
@@ -63,7 +65,11 @@ export function MobileChrome() {
         className="pointer-events-none absolute left-gutter z-10"
         style={{ bottom: sheet + 14 }}
       >
-        <NavigationHint className="text-xs" />
+        {surface === 'map' && weather ? (
+          <WeatherTimeline className="w-[calc(100vw-80px)]" />
+        ) : (
+          <NavigationHint className="text-xs" />
+        )}
       </motion.div>
 
       <motion.div

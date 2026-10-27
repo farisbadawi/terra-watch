@@ -65,6 +65,13 @@ interface AppState {
   /** The map's base: the street map, or satellite imagery with names. */
   mapBase: 'streets' | 'satellite';
   setMapBase: (base: 'streets' | 'satellite') => void;
+  /** The weather layer on the map, if any, and its timeline. */
+  weather: string | null;
+  weatherFrame: number;
+  weatherPlaying: boolean;
+  setWeather: (id: string | null) => void;
+  setWeatherFrame: (frame: number) => void;
+  setWeatherPlaying: (playing: boolean) => void;
   setMode: (mode: Mode) => void;
   setTheme: (theme: Theme) => void;
   setLiveWindow: (window: LiveWindow) => void;
@@ -152,6 +159,13 @@ export const useAppStore = create<AppState>()(
       setSurface: (surface, mapView) => set((s) => ({ surface, mapView: mapView ?? s.mapView })),
       mapBase: 'streets',
       setMapBase: (mapBase) => set({ mapBase }),
+      weather: null,
+      weatherFrame: -1,
+      weatherPlaying: false,
+      // A new layer opens on its newest frame (-1 means "the last one").
+      setWeather: (weather) => set({ weather, weatherFrame: -1, weatherPlaying: false }),
+      setWeatherFrame: (weatherFrame) => set({ weatherFrame }),
+      setWeatherPlaying: (weatherPlaying) => set({ weatherPlaying }),
       setMode: (mode) => set({ mode }),
       setTheme: (theme) => {
         document.documentElement.dataset.theme = theme;
@@ -202,6 +216,7 @@ export const useAppStore = create<AppState>()(
         surface: s.surface,
         mapView: s.mapView,
         mapBase: s.mapBase,
+        weather: s.weather,
       }),
       // Older saved preferences predate layers and the significance sort.
       migrate: (persisted) => ({

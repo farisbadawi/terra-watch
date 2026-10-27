@@ -20,6 +20,8 @@ import { alertStyle, coneStyle, pointStyle, type Mode } from '../globe/styles';
 import { token } from '../globe/sprites';
 import { unwrap, unwrapGeometry } from './geo';
 import { hybridStyle } from './hybridStyle';
+import { WeatherController, type WeatherFrame } from './WeatherController';
+import type { WeatherLayerDef } from './weatherCatalog';
 
 export type MapBase = 'streets' | 'satellite';
 
@@ -111,6 +113,8 @@ export class MapEngine {
   private outlook: SpcOutlookResponse | null = null;
   private theme: 'dark' | 'light';
   private base: MapBase = 'streets';
+  private weather: WeatherController | null = null;
+  private weatherFrame = -1;
   private destroyed = false;
 
   constructor(
@@ -134,6 +138,7 @@ export class MapEngine {
       this.styleReady = true;
       this.installLayers();
       this.refreshAreas();
+      this.weather?.reinstall();
     });
     this.map.on('moveend', () => this.refreshMarkers());
     // Some OpenFreeMap styles reference icons their sprite does not include; answer with an empty one.
@@ -223,6 +228,35 @@ export class MapEngine {
   setOutlook(outlook: SpcOutlookResponse | null) {
     this.outlook = outlook;
     this.refreshOutlook();
+  }
+
+  /** Shows a weather layer (or none) with its frames; `frame` -1 is the newest. */
+  setWeather(def: WeatherLayerDef | null, frames: WeatherFrame[]) {
+    const same =
+      this.weather &&
+      def &&
+      this.weather.def.id === def.id &&
+      this.weather.lastTime === (frames.at(-1)?.time ?? null);
+    if (same && frames.length) return;
+    this.weather?.destroy();
+    this.weather =
+      def && frames.length
+        ? new WeatherController(this.map, def, frames, () => this.weatherBefore())
+        : null;
+    if (this.weather && this.styleReady)
+      this.weather.show(this.weatherFrame < 0 ? frames.length - 1 : this.weatherFrame);
+  }
+
+  showWeatherFrame(frame: number) {
+    this.weatherFrame = frame;
+    if (!this.weather || !this.styleReady) return;
+    this.weather.show(frame < 0 ? this.weather.frameCount - 1 : frame);
+  }
+
+  /** Weather draws under our hazard areas and the map's labels. */
+  private weatherBefore() {
+    if (this.map.getLayer('tw-outlook-fill')) return 'tw-outlook-fill';
+    return this.map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
   }
 
   setSelected(id: string | null) {
