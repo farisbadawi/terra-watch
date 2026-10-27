@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { liveWindowSchema, type GeocodeResponse, type ReverseGeocodeResponse } from '@terra/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { townsInPath } from '../sources/geonames/path';
 import { nearestPlace, seaAt, type MarineData } from '../sources/geonames/reverse';
 import { buildIndex, searchPlaces, type PlacesData } from '../sources/geonames/search';
 import type { LiveSources } from '../sources/live';
@@ -131,6 +132,30 @@ export function registerLiveRoutes(app: FastifyInstance, deps: { live: LiveSourc
       }
       reply.header('Cache-Control', 'public, max-age=86400');
       return body;
+    } catch (error) {
+      request.log.error({ err: error }, 'Place index missing');
+      return reply
+        .code(503)
+        .send({ error: 'Place lookup is not set up. Run node scripts/build-places.mjs.' });
+    }
+  });
+
+  app.get('/api/path', async (request, reply) => {
+    const q = z
+      .object({
+        lat: z.coerce.number().min(-90).max(90),
+        lon: z.coerce.number().min(-180).max(180),
+        toward: z.coerce.number().min(0).max(360),
+        speedKt: z.coerce.number().min(0).max(150),
+        minutes: z.coerce.number().int().min(5).max(180).default(60),
+      })
+      .safeParse(request.query);
+    if (!q.success)
+      return reply.code(400).send({ error: 'Expected lat, lon, toward, and speedKt.' });
+    try {
+      const data = await placesData();
+      reply.header('Cache-Control', 'public, max-age=300');
+      return { towns: townsInPath(data, { ...q.data, towardDeg: q.data.toward }) };
     } catch (error) {
       request.log.error({ err: error }, 'Place index missing');
       return reply

@@ -110,6 +110,29 @@ export interface BaseImagery {
   cityLights: ImageryLayer;
   /** USGS aerial imagery for the United States, down to about 1 m: sharp street level close ups. */
   usgs: ImageryLayer[];
+  /** Esri World Imagery, sub meter worldwide, only when an API key is configured. */
+  esri: ImageryLayer | null;
+}
+
+const ESRI_KEY = import.meta.env.VITE_ESRI_API_KEY?.trim() || null;
+
+/** Areas where USGS imagery covers the ground, for the zoom limit. */
+export const USGS_AREAS = [
+  [-125, 24, -66.5, 49.5],
+  [-170, 51, -129.5, 71.5],
+  [-160.5, 18.8, -154.6, 22.4],
+  [-67.4, 17.8, -64.5, 18.6],
+] as const;
+
+/**
+ * How close the camera may get above a point: as close as the imagery there
+ * stays sharp. Sub meter Esri anywhere (with a key), USGS in the US, and the
+ * 10 m Sentinel-2 mosaic elsewhere.
+ */
+export function closestSharpHeight(lat: number, lon: number): number {
+  if (ESRI_KEY) return 250;
+  const inUs = USGS_AREAS.some(([w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n);
+  return inUs ? 900 : 2_500;
 }
 
 export function createBaseImagery(): BaseImagery {
@@ -152,13 +175,7 @@ export function createBaseImagery(): BaseImagery {
   });
 
   // US only, so it is limited to the states and territories it covers (no requests elsewhere).
-  const US_AREAS = [
-    Rectangle.fromDegrees(-125, 24, -66.5, 49.5),
-    Rectangle.fromDegrees(-170, 51, -129.5, 71.5),
-    Rectangle.fromDegrees(-160.5, 18.8, -154.6, 22.4),
-    Rectangle.fromDegrees(-67.4, 17.8, -64.5, 18.6),
-  ];
-  const usgs = US_AREAS.map(
+  const usgs = USGS_AREAS.map(([w, s, e, n]) => Rectangle.fromDegrees(w, s, e, n)).map(
     (rectangle) =>
       new ImageryLayer(
         new UrlTemplateImageryProvider({
@@ -172,5 +189,16 @@ export function createBaseImagery(): BaseImagery {
       ),
   );
 
-  return { blueMarble, sentinel, cityLights, usgs };
+  const esri = ESRI_KEY
+    ? new ImageryLayer(
+        new UrlTemplateImageryProvider({
+          url: `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${encodeURIComponent(ESRI_KEY)}`,
+          maximumLevel: 19,
+          credit: new Credit(SOURCES.esri.attribution),
+        }),
+        { minimumTerrainLevel: 11, nightAlpha: 0.62, dayAlpha: 1 },
+      )
+    : null;
+
+  return { blueMarble, sentinel, cityLights, usgs, esri };
 }

@@ -9,9 +9,11 @@ import {
   Layers,
   MountainSnow,
   Radar,
+  RadioTower,
   Satellite,
   Thermometer,
   ThermometerSnowflake,
+  Tornado,
   Waves,
   Wind,
   type LucideIcon,
@@ -56,10 +58,13 @@ const ICONS: Record<WeatherLayerId, LucideIcon> = {
   temperature: Thermometer,
   'rain-forecast': CloudRain,
   'snow-depth': CloudSnow,
+  'storm-reflectivity': RadioTower,
+  'storm-velocity': Tornado,
 };
 
 const GROUPS: Array<{ title: string; match: (l: WeatherLayerDef) => boolean }> = [
-  { title: 'Now', match: (l) => l.timeline === 'observed' },
+  { title: 'Now', match: (l) => l.timeline === 'observed' && !l.site },
+  { title: 'Storm radar, like forecasters use (US)', match: (l) => l.site != null },
   { title: 'Forecast, next 48 hours', match: (l) => l.timeline === 'forecast' },
   { title: 'Daily views', match: (l) => l.timeline === 'daily' },
 ];

@@ -1,6 +1,10 @@
-import { Pause, Play } from 'lucide-react';
+import { ChevronDown, GraduationCap, LocateFixed, Pause, Play } from 'lucide-react';
 import { useEffect } from 'react';
-import { defaultFrame, useLayerFrames } from '../../data/queries';
+import { defaultFrame, useActiveWeather, useLayerFrames, useRadarSites } from '../../data/queries';
+import { learnModule } from '../../learn/registry';
+import { mapEngineRef } from '../../lib/switchSurface';
+import { sitesNear, type RadarSite } from '../../map/radar';
+import { Popover } from '../ui/Popover';
 import { relativeTime } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import { weatherLayer } from '../../map/weatherCatalog';
@@ -29,13 +33,16 @@ function forecastOffset(iso: string, now: number): string {
 
 /** Play, pause, and scrub a weather layer's frames, with its legend. Shown on the map while a layer is on. */
 export function WeatherTimeline({ className = '' }: { className?: string }) {
-  const def = weatherLayer(useAppStore((s) => s.weather));
+  const { base: def, def: bound, site } = useActiveWeather();
   const frame = useAppStore((s) => s.weatherFrame);
   const playing = useAppStore((s) => s.weatherPlaying);
   const setFrame = useAppStore((s) => s.setWeatherFrame);
   const setPlaying = useAppStore((s) => s.setWeatherPlaying);
   const pro = useAppStore((s) => s.mode === 'meteorologist');
-  const frames = useLayerFrames(def);
+  const frames = useLayerFrames(bound);
+  const openLearn = useAppStore((s) => s.openLearn);
+  const setWeather = useAppStore((s) => s.setWeather);
+  const radarLesson = learnModule('radar');
   const now = useNow(30_000);
   const index = frame < 0 ? defaultFrame(frames, def) : Math.min(frame, frames.length - 1);
 
@@ -77,7 +84,10 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-sm font-semibold text-ink">{def.label}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm font-semibold text-ink">{def.label}</span>
+              {def.site && <RadarPicker site={site} />}
+            </span>
             <span className="num shrink-0 text-xs text-ink-2">
               {current ? (
                 <>
@@ -92,6 +102,8 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
                     </span>
                   )}
                 </>
+              ) : def.site && !site ? (
+                'No radar here'
               ) : frames.length === 0 ? (
                 'Loading frames'
               ) : null}
@@ -136,7 +148,115 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
           )}
         </div>
       )}
+      {def.legend?.note && <p className="pl-11 text-[11px] text-ink-3">{def.legend.note}</p>}
+      {def.site && !site && (
+        <p className="pl-11 text-xs text-ink-2">
+          Storm radar covers the United States. Move the map over the US, or pick a radar.
+        </p>
+      )}
+      {def.site && (
+        <div className="flex flex-wrap items-center gap-2 pl-11">
+          <div
+            className="flex rounded-lg bg-surface-raised p-0.5 shadow-[inset_0_0_0_1px_var(--color-line)]"
+            role="radiogroup"
+            aria-label="Radar product"
+          >
+            {(
+              [
+                ['storm-reflectivity', 'Rain and hail'],
+                ['storm-velocity', 'Rotation'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={def.id === id}
+                onClick={() => setWeather(id)}
+                className={cn(
+                  'duration-fast rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                  def.id === id ? 'bg-active text-ink' : 'text-ink-3 hover:text-ink',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {radarLesson && (
+            <button
+              type="button"
+              onClick={() =>
+                openLearn('radar', def.id === 'storm-velocity' ? 'velocity' : 'reflectivity')
+              }
+              className="duration-fast ml-auto flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:text-ink"
+            >
+              <GraduationCap className="size-3.5" aria-hidden />
+              How to read this
+            </button>
+          )}
+        </div>
+      )}
       <p className="pl-11 text-[11px] leading-tight text-ink-3">{def.credit}</p>
     </div>
+  );
+}
+
+/** Which radar a storm radar layer shows: follows the map by default, or one you pick. */
+function RadarPicker({ site }: { site: RadarSite | null }) {
+  const sites = useRadarSites().data ?? [];
+  const pinned = useAppStore((s) => s.radarPinned);
+  const setRadarSite = useAppStore((s) => s.setRadarSite);
+  const center = mapEngineRef.current?.view();
+  const near = center ? sitesNear(sites, center.lat, center.lon, 8) : [];
+  return (
+    <Popover
+      label="Choose a radar"
+      side="top"
+      align="start"
+      className="w-[260px] p-2"
+      trigger={(props) => (
+        <button
+          type="button"
+          {...props}
+          className="duration-fast flex shrink-0 items-center gap-1 rounded-md bg-surface-raised px-1.5 py-0.5 text-xs font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line)] transition-colors hover:text-ink"
+        >
+          {site ? `${site.id.toUpperCase()} ${site.name}` : 'Pick a radar'}
+          <ChevronDown className="size-3" aria-hidden />
+        </button>
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => {
+          const v = mapEngineRef.current?.view();
+          const nearest = v ? sitesNear(sites, v.lat, v.lon, 1)[0] : undefined;
+          setRadarSite(nearest?.id ?? site?.id ?? null, false);
+        }}
+        className={cn(
+          'duration-fast flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-hover',
+          !pinned && 'text-ink',
+        )}
+      >
+        <LocateFixed className="size-4 text-ink-3" aria-hidden />
+        <span className="flex-1">Follow the map</span>
+        {!pinned && <span className="text-xs text-ink-3">On</span>}
+      </button>
+      <p className="label px-2 pt-2 pb-1">Radars near the middle of the map</p>
+      {near.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          onClick={() => setRadarSite(s.id, true)}
+          className={cn(
+            'duration-fast flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-hover',
+            s.id === site?.id ? 'bg-active text-ink' : 'text-ink-2',
+          )}
+        >
+          <span className="num w-12 shrink-0 font-medium">{s.id.toUpperCase()}</span>
+          <span className="min-w-0 flex-1 truncate">{s.name}</span>
+          <span className="num shrink-0 text-xs text-ink-3">{Math.round(s.km)} km</span>
+        </button>
+      ))}
+    </Popover>
   );
 }

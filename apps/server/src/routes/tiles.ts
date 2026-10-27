@@ -17,6 +17,17 @@ export function registerTileRoutes(app: FastifyInstance, deps: { tiles: TileSour
     Object.values(TILE_LAYERS).map((l) => ({ id: l.id, kind: l.kind, maxZoom: l.maxZoom })),
   );
 
+  app.get('/api/radar/sites', async (request, reply) => {
+    try {
+      const sites = await deps.tiles.radarSites();
+      reply.header('Cache-Control', 'public, max-age=3600');
+      return { sites };
+    } catch (error) {
+      request.log.warn({ err: error }, 'radar sites unavailable');
+      return reply.code(502).send({ error: 'The radar list is temporarily unavailable.' });
+    }
+  });
+
   app.get('/api/weather/frames', async (request, reply) => {
     const q = z
       .object({

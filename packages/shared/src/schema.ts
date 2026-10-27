@@ -150,7 +150,20 @@ export const alertDetailsSchema = z.object({
   emergency: z.boolean(),
   maxHailIn: z.number().nullable(),
   maxWindMph: z.number().nullable(),
-  motion: z.object({ dirDeg: z.number(), speedKt: z.number() }).nullable(),
+  /**
+   * Storm motion: `dirDeg` is the direction the storm is heading toward (NWS
+   * sends where it comes from; the gateway converts), plus where the storm
+   * was and when, if the warning says.
+   */
+  motion: z
+    .object({
+      dirDeg: z.number(),
+      speedKt: z.number(),
+      lat: z.number().nullable().default(null),
+      lon: z.number().nullable().default(null),
+      time: isoTime.nullable().default(null),
+    })
+    .nullable(),
   vtec: z.string().nullable(),
 });
 export type AlertDetails = z.infer<typeof alertDetailsSchema>;

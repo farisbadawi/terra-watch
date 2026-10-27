@@ -9,11 +9,14 @@ import {
   useFires,
   useGfsHour,
   useGfsMeta,
+  useActiveWeather,
   useLayerFrames,
+  useRadarSites,
   useSpcOutlook,
   useWeatherFrames,
 } from '../../data/queries';
 import { decodeFields } from '../../map/fields';
+import { nearestSite } from '../../map/radar';
 import { mapController } from '../../globe/controller';
 import type { HoverInfo } from '../../globe/GlobeEngine';
 import { mapEngineRef, surfaceStyle } from '../../lib/switchSurface';
@@ -47,7 +50,9 @@ export function MapView() {
   const fires = useFires(layers.groups.fires && layers.detections);
   const outlook = useSpcOutlook(layers.outlook);
   const active = surface === 'map';
-  const weatherDef = weatherLayer(useAppStore((s) => s.weather));
+  const { base: baseWeather, def: weatherDef } = useActiveWeather();
+  const radarSite = useAppStore((s) => s.radarSite);
+  const radarSites = useRadarSites(active && baseWeather?.site != null).data;
   const weatherFrame = useAppStore((s) => s.weatherFrame);
   const weatherFrames = useWeatherFrames(
     active && weatherDef?.kind === 'raster' ? weatherDef : null,
@@ -60,6 +65,18 @@ export function MapView() {
   const hour = isField && frames[frameIndex] ? Number(frames[frameIndex]!.key) : null;
   const fieldData = useGfsHour(isField ? meta.data?.run : undefined, hour);
   const queryClient = useQueryClient();
+
+  const sitesRef = useRef(radarSites);
+  useEffect(() => {
+    sitesRef.current = radarSites;
+  }, [radarSites]);
+  const followRadar = (lat: number, lon: number) => {
+    const s = useAppStore.getState();
+    const sites = sitesRef.current;
+    if (!sites || s.radarPinned || !weatherLayer(s.weather)?.site) return;
+    const near = nearestSite(sites, lat, lon);
+    if (near && near.id !== s.radarSite) s.setRadarSite(near.id, false);
+  };
 
   useEffect(() => {
     if (!container.current) return;
@@ -78,6 +95,9 @@ export function MapView() {
               }
             : null,
         ),
+      onRadarSite: (id) => useAppStore.getState().setRadarSite(id, true),
+      // Storm radar follows the map: the nearest radar to the middle of the view, unless one was picked.
+      onMoveEnd: (view) => followRadar(view.lat, view.lon),
       padding: () => {
         const detail = useAppStore.getState().selectedId != null;
         return {
@@ -112,6 +132,19 @@ export function MapView() {
 
   useEffect(() => engineRef.current?.setTheme(theme), [theme]);
   useEffect(() => engineRef.current?.setBase(mapBase), [mapBase]);
+  // Pick a radar as soon as a storm radar layer turns on (or the radar list arrives).
+  useEffect(() => {
+    const v = engineRef.current?.view();
+    if (v && radarSites && baseWeather?.site) followRadar(v.lat, v.lon);
+  }, [radarSites, baseWeather?.site]);
+  useEffect(
+    () =>
+      engineRef.current?.setRadarSites(
+        baseWeather?.site && radarSites ? radarSites : null,
+        radarSite,
+      ),
+    [baseWeather?.site, radarSites, radarSite],
+  );
   useEffect(
     () =>
       engineRef.current?.setWeather(

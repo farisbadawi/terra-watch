@@ -65,9 +65,30 @@ export function isEnded(f: NwsFeature): boolean {
 }
 
 /** "2026-10-26T05:10:00-00:00...storm...252DEG...16KT...31.83,-105.76" */
-export function parseMotion(text: string | null): { dirDeg: number; speedKt: number } | null {
+/**
+ * eventMotionDescription, like "2026-10-26T19:35:00-00:00...storm...311DEG...4KT...33.12,-105.3".
+ * NWS gives the direction the storm comes FROM (meteorological convention: 311 degrees
+ * is a storm moving southeast); this returns the direction it is heading toward.
+ */
+export function parseMotion(text: string | null): {
+  dirDeg: number;
+  speedKt: number;
+  lat: number | null;
+  lon: number | null;
+  time: string | null;
+} | null {
   const m = /(\d{1,3})DEG\.\.\.(\d{1,3})KT/.exec(text ?? '');
-  return m ? { dirDeg: Number(m[1]), speedKt: Number(m[2]) } : null;
+  if (!m) return null;
+  const at = /KT\.\.\.(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(text ?? '');
+  const when = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[^.]*)\.\.\./.exec(text ?? '');
+  const t = when ? Date.parse(when[1]!) : NaN;
+  return {
+    dirDeg: (Number(m[1]) + 180) % 360,
+    speedKt: Number(m[2]),
+    lat: at ? Number(at[1]) : null,
+    lon: at ? Number(at[2]) : null,
+    time: Number.isFinite(t) ? new Date(t).toISOString() : null,
+  };
 }
 
 const toIso = (s: string | null | undefined) => (s ? new Date(s).toISOString() : null);

@@ -5,7 +5,7 @@ import {
   capabilitiesUrl,
   IEM_OFFSETS,
   IEM_TMS,
-  TILE_LAYERS,
+  tileLayer,
   upstreamUrl,
   type TileLayer,
 } from './catalog';
@@ -73,7 +73,7 @@ export function createTileSource({
   }
 
   async function tile(layerId: string, key: string, z: number, x: number, y: number) {
-    const layer = TILE_LAYERS[layerId];
+    const layer = tileLayer(layerId);
     if (!layer) throw new TileError(404, 'Unknown layer');
     if (z < 0 || z > layer.maxZoom || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z)
       throw new TileError(400, 'Tile out of range');
@@ -141,7 +141,7 @@ export function createTileSource({
 
   /** The newest frames of a layer, oldest first. Cached for a few minutes. */
   async function frames(layerId: string, count = 12): Promise<Frame[]> {
-    const layer = TILE_LAYERS[layerId];
+    const layer = tileLayer(layerId);
     if (!layer) throw new TileError(404, 'Unknown layer');
     const ttl = layer.kind === 'gibs' && layer.daily ? 3600_000 : 120_000;
     const result = await cache.get(
@@ -152,7 +152,46 @@ export function createTileSource({
     return result.value;
   }
 
-  return { tile, frames };
+  /** The WSR-88D network from the NWS API: id, name, and position of every radar. */
+  async function radarSites(): Promise<RadarSite[]> {
+    const result = await cache.get(
+      'radar-sites',
+      { ttlMs: 86_400_000, staleWhileRevalidateMs: 86_400_000, maxStaleMs: 30 * 86_400_000 },
+      async () => {
+        const res = await upstream(
+          'https://api.weather.gov/radar/stations?stationType=WSR-88D',
+          'application/geo+json',
+        );
+        if (!res.ok) throw new Error(`Upstream responded ${res.status}`);
+        const body = (await res.json()) as {
+          features?: Array<{
+            properties?: { id?: string; name?: string };
+            geometry?: { coordinates?: [number, number] };
+          }>;
+        };
+        return (body.features ?? [])
+          .map((f) => ({
+            id: (f.properties?.id ?? '').toLowerCase(),
+            name: f.properties?.name ?? '',
+            lon: f.geometry?.coordinates?.[0] ?? NaN,
+            lat: f.geometry?.coordinates?.[1] ?? NaN,
+          }))
+          .filter(
+            (s) => /^[kpt][a-z]{3}$/.test(s.id) && Number.isFinite(s.lat) && Number.isFinite(s.lon),
+          );
+      },
+    );
+    return result.value;
+  }
+
+  return { tile, frames, radarSites };
+}
+
+export interface RadarSite {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
 }
 
 export class TileError extends Error {

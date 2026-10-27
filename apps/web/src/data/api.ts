@@ -123,3 +123,37 @@ export const fetchReverseGeocode = (lat: number, lon: number, signal?: AbortSign
     reverseGeocodeResponseSchema,
     signal,
   );
+
+const pathResponseSchema = z.object({
+  towns: z.array(
+    z.object({
+      name: z.string(),
+      admin1: z.string().nullable(),
+      country: z.string(),
+      countryCode: z.string(),
+      population: z.number(),
+      etaMin: z.number(),
+      offsetKm: z.number(),
+    }),
+  ),
+});
+export type TownAhead = z.infer<typeof pathResponseSchema>['towns'][number];
+
+/** Towns ahead of a storm at its current motion. */
+export const fetchPath = (
+  q: { lat: number; lon: number; toward: number; speedKt: number; minutes: number },
+  signal?: AbortSignal,
+) =>
+  get(
+    `/path?lat=${q.lat.toFixed(3)}&lon=${q.lon.toFixed(3)}&toward=${Math.round(q.toward)}&speedKt=${Math.round(q.speedKt)}&minutes=${q.minutes}`,
+    pathResponseSchema,
+    signal,
+  );
+
+const radarSitesSchema = z.object({
+  sites: z.array(z.object({ id: z.string(), name: z.string(), lat: z.number(), lon: z.number() })),
+});
+
+/** The NWS WSR-88D radars. */
+export const fetchRadarSites = (signal?: AbortSignal) =>
+  get('/radar/sites', radarSitesSchema, signal);

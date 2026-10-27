@@ -436,3 +436,40 @@
   content: attr(data-letter);
   font: 700 9px / 1 var(--font-sans);
 }
+
+/* Radar sites on the map, while a storm radar layer is on. */
+.tw-radar-site {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 4px;
+  border-radius: 999px;
+  background: rgb(11 13 18 / 0.72);
+  color: rgb(255 255 255 / 0.72);
+  font: 600 10px/1 var(--font-sans);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  transition:
+    color 120ms,
+    background 120ms;
+}
+.tw-radar-site:hover,
+.tw-radar-site:focus-visible {
+  color: #fff;
+  background: rgb(11 13 18 / 0.9);
+}
+.tw-radar-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.6);
+}
+.tw-radar-site.is-selected {
+  color: #0b0d12;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+}
+.tw-radar-site.is-selected .tw-radar-dot {
+  background: #0b0d12;
+}

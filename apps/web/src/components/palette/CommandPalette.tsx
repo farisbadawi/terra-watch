@@ -112,6 +112,11 @@ export function CommandPalette() {
   const setOpen = useAppStore((s) => s.setPaletteOpen);
   // Stable, so the focus trap does not re-run (and steal focus from the input) on every keystroke.
   const close = useCallback(() => setOpen(false), [setOpen]);
+  // Let go of focus as soon as it closes, not after the exit animation, so the next key press is a shortcut again.
+  useEffect(() => {
+    const el = document.activeElement;
+    if (!open && el instanceof HTMLElement && el.closest('[data-palette]')) el.blur();
+  }, [open]);
   return <AnimatePresence>{open && <PaletteDialog onClose={close} />}</AnimatePresence>;
 }
 
@@ -357,6 +362,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       <motion.div
         ref={ref}
         role="dialog"
+        data-palette
         aria-modal="true"
         aria-label="Search and commands"
         data-popover

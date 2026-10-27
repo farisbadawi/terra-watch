@@ -28,8 +28,10 @@ export interface IemLayer extends Base {
 
 export interface WmsLayer extends Base {
   kind: 'wms';
-  service: 'eumetview' | 'eccc' | 'nowcoast';
+  service: 'eumetview' | 'eccc' | 'nowcoast' | 'nexrad';
   layer: string;
+  /** NEXRAD site (opengeo serves one workspace per radar). */
+  site?: string;
 }
 
 export type TileLayer = GibsLayer | IemLayer | WmsLayer;
@@ -88,14 +90,44 @@ export const TILE_LAYERS: Record<string, TileLayer> = Object.fromEntries(
   ].map((l) => [l.id, l]),
 );
 
-const WMS_BASE: Record<WmsLayer['service'], string> = {
+const WMS_BASE: Record<Exclude<WmsLayer['service'], 'nexrad'>, string> = {
   eumetview: 'https://view.eumetsat.int/geoserver/wms',
   eccc: 'https://geo.weather.gc.ca/geomet',
   nowcoast: 'https://nowcoast.noaa.gov/geoserver/ows',
 };
 
+const OPENGEO = 'https://opengeo.ncep.noaa.gov/geoserver';
+
+/** Single site NEXRAD products from NOAA (super resolution, about 250 m gates). */
+export const NEXRAD_PRODUCTS = { bref: 'sr_bref', bvel: 'sr_bvel' } as const;
+export type NexradProduct = keyof typeof NEXRAD_PRODUCTS;
+
+/**
+ * A layer by id: the fixed catalog, or a radar site product such as
+ * `nexrad-ktlx-bvel`. Site ids are checked by pattern, so this never becomes
+ * an open proxy.
+ */
+export function tileLayer(id: string): TileLayer | undefined {
+  const fixed = TILE_LAYERS[id];
+  if (fixed) return fixed;
+  const m = /^nexrad-([kpt][a-z]{3})-(bref|bvel)$/.exec(id);
+  if (!m) return undefined;
+  const site = m[1]!;
+  return {
+    id,
+    kind: 'wms',
+    service: 'nexrad',
+    site,
+    layer: `${site}_${NEXRAD_PRODUCTS[m[2] as NexradProduct]}`,
+    maxZoom: 11,
+    ttl: DAY,
+  };
+}
+
 /** Where each WMS layer's time dimension is published (small, layer scoped capabilities). */
 export function capabilitiesUrl(layer: WmsLayer): string {
+  if (layer.service === 'nexrad')
+    return `${OPENGEO}/${layer.site}/${layer.layer}/ows?service=WMS&version=1.3.0&request=GetCapabilities`;
   if (layer.service === 'eccc')
     return `${WMS_BASE.eccc}?service=WMS&version=1.3.0&request=GetCapabilities&layer=${layer.layer}`;
   const [workspace, name] = layer.layer.split(':');
@@ -155,5 +187,7 @@ export function upstreamUrl(
     TRANSPARENT: 'true',
     TIME: key,
   });
-  return `${WMS_BASE[layer.service]}?${params}`;
+  const base =
+    layer.service === 'nexrad' ? `${OPENGEO}/${layer.site}/ows` : WMS_BASE[layer.service];
+  return `${base}?${params}`;
 }

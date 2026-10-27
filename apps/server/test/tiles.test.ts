@@ -61,6 +61,24 @@ describe('weather tiles', () => {
     ).toBe(400);
   });
 
+  it('serves single radar sites by pattern only, never as an open proxy', async () => {
+    const up = upstream();
+    const app = await buildApp({ env, fetch: up.fetch, logger: false });
+    await app.inject('/api/tiles/nexrad-ktlx-bvel/2026-10-27T03:49:22Z/7/29/50.png');
+    expect(up.calls.at(-1)).toContain('https://opengeo.ncep.noaa.gov/geoserver/ktlx/ows?');
+    expect(up.calls.at(-1)).toContain('LAYERS=ktlx_sr_bvel');
+    for (const bad of [
+      'nexrad-ktlx-n0q',
+      'nexrad-ktl-bref',
+      'nexrad-..%2Fx-bref',
+      'nexrad-xtlx-bref',
+    ]) {
+      expect(
+        (await app.inject(`/api/tiles/${bad}/2026-10-27T03:49:22Z/7/29/50.png`)).statusCode,
+      ).toBe(404);
+    }
+  });
+
   it('drops frames GIBS lists before their tiles exist', async () => {
     const app = await buildApp({ env, fetch: upstream().fetch, logger: false });
     const res = await app.inject('/api/weather/frames?layer=goes-east-ir&count=3');

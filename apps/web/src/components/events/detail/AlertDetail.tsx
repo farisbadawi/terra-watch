@@ -2,11 +2,12 @@ import type { AlertEvent } from '@terra/shared';
 import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { countdown, utcTime } from '../../../lib/format';
-import { heading } from '../../../lib/hazardFormat';
 import { useNow } from '../../../lib/hooks';
 import { ConceptChip } from '../../../learn/ConceptChip';
 import { useAppStore } from '../../../state/store';
 import { DataRows, DetailShell, Fact, LearnLinks, Section, Tag } from './parts';
+import { SeeOnRadar } from './SeeOnRadar';
+import { StormPath } from './StormPath';
 
 export function AlertDetail({ event, onClose }: { event: AlertEvent; onClose: () => void }) {
   const mode = useAppStore((s) => s.mode);
@@ -110,14 +111,12 @@ export function AlertDetail({ event, onClose }: { event: AlertEvent; onClose: ()
           />
         )}
         {d.maxWindMph != null && <Fact label="Gusts up to" value={d.maxWindMph} hint="mph" />}
-        {d.motion && (
-          <Fact
-            label="Storm moving"
-            value={heading(d.motion.dirDeg)}
-            hint={`${Math.round(d.motion.speedKt * 1.150779)} mph`}
-          />
-        )}
       </div>
+
+      {warning && (tornado || d.event.startsWith('Severe Thunderstorm')) && (
+        <SeeOnRadar event={event} rotation={tornado} />
+      )}
+      {warning && <StormPath event={event} />}
 
       {mode === 'explorer' && (
         <Section title="What this means">

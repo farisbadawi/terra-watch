@@ -23,6 +23,7 @@ export const SOURCE_IDS = [
   'nasa-gibs',
   'eox',
   'usgs-imagery',
+  'esri',
   'nexrad',
   'cesium',
 ] as const;
@@ -208,6 +209,19 @@ export const SOURCES: Record<SourceId, SourceInfo> = {
     license: 'Public domain (U.S. Government work)',
     commercialUse: 'allowed',
     commercialNote: 'United States only, down to about 1 m. No SLA.',
+  },
+  esri: {
+    id: 'esri',
+    name: 'Esri World Imagery (optional, with your API key)',
+    shortName: 'Esri',
+    kind: 'imagery',
+    homepage: 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9',
+    attribution:
+      'Powered by Esri. Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community.',
+    license: 'Esri terms of use, with an ArcGIS Location Platform API key',
+    commercialUse: 'conditions',
+    commercialNote:
+      'Off unless VITE_ESRI_API_KEY is set. Free tier then pay as you go; show the Powered by Esri credit.',
   },
   nexrad: {
     id: 'nexrad',

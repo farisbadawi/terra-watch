@@ -31,6 +31,7 @@ import {
   type Grid,
 } from './fields';
 import { WeatherController, type WeatherFrame } from './WeatherController';
+import { rangeRings, type RadarSite } from './radar';
 import { WindParticles } from './WindParticles';
 import type { WeatherLayerDef } from './weatherCatalog';
 
@@ -61,6 +62,10 @@ export interface MapEngineOptions {
   onHover: (info: { pick: MapPick; x: number; y: number } | null) => void;
   /** Padding the camera should leave for panels. */
   padding: () => { top: number; right: number; bottom: number; left: number };
+  /** The camera came to rest (after a pan, zoom, or fly). */
+  onMoveEnd?: (view: MapView) => void;
+  /** A radar site marker was clicked. */
+  onRadarSite?: (id: string) => void;
 }
 
 interface Placed {
@@ -123,6 +128,8 @@ export class MapEngine {
   private theme: 'dark' | 'light';
   private base: MapBase = 'streets';
   private weather: WeatherController | null = null;
+  private radar: { sites: RadarSite[]; selected: string | null } | null = null;
+  private radarMarkers: maplibregl.Marker[] = [];
   private weatherFrame = -1;
   private field: { def: WeatherLayerDef; fields: FieldSet; canvas: HTMLCanvasElement } | null =
     null;
@@ -154,9 +161,13 @@ export class MapEngine {
       this.refreshAreas();
       this.weather?.reinstall();
       this.installField();
+      this.installRadarRings();
       this.dimFires();
     });
-    this.map.on('moveend', () => this.refreshMarkers());
+    this.map.on('moveend', () => {
+      this.refreshMarkers();
+      this.options.onMoveEnd?.(this.view());
+    });
     // Some OpenFreeMap styles reference icons their sprite does not include; answer with an empty one.
     this.map.on('styleimagemissing', (e) => {
       if (!this.map.hasImage(e.id))
@@ -252,12 +263,68 @@ export class MapEngine {
     this.refreshOutlook();
   }
 
+  /**
+   * Radar sites (while a storm radar layer is on): a marker per radar, the
+   * chosen one highlighted, with range rings around it.
+   */
+  setRadarSites(sites: RadarSite[] | null, selected: string | null) {
+    for (const m of this.radarMarkers) m.remove();
+    this.radarMarkers = [];
+    this.radar = sites ? { sites, selected } : null;
+    this.installRadarRings();
+    if (!sites) return;
+    for (const s of sites) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `tw-radar-site${s.id === selected ? ' is-selected' : ''}`;
+      el.setAttribute(
+        'aria-label',
+        `${s.id.toUpperCase()} radar, ${s.name}${s.id === selected ? ', showing' : ''}`,
+      );
+      el.innerHTML = `<span class="tw-radar-dot"></span><span class="tw-radar-id">${s.id.toUpperCase()}</span>`;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.options.onRadarSite?.(s.id);
+      });
+      this.radarMarkers.push(
+        new maplibregl.Marker({ element: el, anchor: 'left', offset: [-6, 0] })
+          .setLngLat([s.lon, s.lat])
+          .addTo(this.map),
+      );
+    }
+  }
+
+  private installRadarRings() {
+    if (!this.styleReady) return;
+    const site = this.radar?.sites.find((s) => s.id === this.radar?.selected);
+    const data = site ? rangeRings(site) : empty();
+    const source = this.map.getSource('tw-radar-rings') as GeoJSONSource | undefined;
+    if (source) {
+      source.setData(data);
+      return;
+    }
+    this.map.addSource('tw-radar-rings', { type: 'geojson', data });
+    this.map.addLayer({
+      id: 'tw-radar-rings',
+      type: 'line',
+      source: 'tw-radar-rings',
+      paint: {
+        'line-color': '#ffffff',
+        'line-opacity': 0.35,
+        'line-width': 1,
+        'line-dasharray': [2, 3],
+      },
+    });
+  }
+
   /** Shows a weather layer (or none) with its frames; `frame` -1 is the newest. */
   setWeather(def: WeatherLayerDef | null, frames: WeatherFrame[]) {
     const same =
       this.weather &&
       def &&
       this.weather.def.id === def.id &&
+      this.weather.def.sources.map((s) => s.tile).join() ===
+        def.sources.map((s) => s.tile).join() &&
       this.weather.lastTime === (frames.at(-1)?.time ?? null);
     if (same && frames.length) return;
     this.weather?.destroy();

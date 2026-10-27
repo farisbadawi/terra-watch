@@ -1,5 +1,5 @@
 // Builds apps/server/data/places.json from GeoNames (CC BY 4.0, https://www.geonames.org/).
-// Cities with population over 15,000 (cities15000) plus countries, for offline place search.
+// Towns with population over 5,000 (cities5000) plus countries, for offline place search.
 // Run: node scripts/build-places.mjs   (needs network and the `unzip` command)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ async function download(name) {
   return file;
 }
 
-const zip = await download('cities15000.zip');
+const zip = await download('cities5000.zip');
 execFileSync('unzip', ['-o', '-q', zip, '-d', dir]);
 const admin1 = readFileSync(await download('admin1CodesASCII.txt'), 'utf8');
 const countryInfo = readFileSync(await download('countryInfo.txt'), 'utf8');
@@ -39,7 +39,7 @@ for (const line of countryInfo.split('\n')) {
 
 const cities = [];
 const byCountry = new Map();
-for (const line of readFileSync(path.join(dir, 'cities15000.txt'), 'utf8').split('\n')) {
+for (const line of readFileSync(path.join(dir, 'cities5000.txt'), 'utf8').split('\n')) {
   if (!line) continue;
   const c = line.split('\t');
   const [name, ascii, lat, lon, cc, a1, pop] = [

@@ -49,7 +49,7 @@ import {
   NO_INSETS,
   type Insets,
 } from './camera';
-import { createBaseImagery } from './imagery';
+import { closestSharpHeight, createBaseImagery } from './imagery';
 import { AreaLayer, type AreaItem, type AreaPick } from './layers/AreaLayer';
 import { FireLayer } from './layers/FireLayer';
 import { HtmlPointLayer, type PointPick, type ScreenItem } from './layers/HtmlPointLayer';
@@ -239,9 +239,15 @@ export class GlobeEngine {
     globe.imageryLayers.add(imagery.blueMarble);
     globe.imageryLayers.add(imagery.sentinel);
     for (const layer of imagery.usgs) globe.imageryLayers.add(layer);
+    if (imagery.esri) globe.imageryLayers.add(imagery.esri);
     globe.imageryLayers.add(imagery.cityLights);
     this.cityLights = imagery.cityLights;
-    this.dayLayers = [imagery.blueMarble, imagery.sentinel, ...imagery.usgs];
+    this.dayLayers = [
+      imagery.blueMarble,
+      imagery.sentinel,
+      ...imagery.usgs,
+      ...(imagery.esri ? [imagery.esri] : []),
+    ];
     globe.baseColor = Color.fromCssColorString('#0a1424');
     globe.enableLighting = true;
     globe.showGroundAtmosphere = true;
@@ -968,9 +974,20 @@ export class GlobeEngine {
     for (const layer of this.dayLayers) layer.nightAlpha = 1 - 0.38 * blend;
   }
 
+  /** Lets the camera come down as far as the imagery under it stays sharp (checked a few times a second). */
+  private updateZoomLimit() {
+    if (this.frame % 10) return;
+    const c = this.widget.scene.camera.positionCartographic;
+    this.widget.scene.screenSpaceCameraController.minimumZoomDistance = closestSharpHeight(
+      CesiumMath.toDegrees(c.latitude),
+      CesiumMath.toDegrees(c.longitude),
+    );
+  }
+
   private preUpdate() {
     this.frame++;
     this.updateNightBlend();
+    this.updateZoomLimit();
     const time = performance.now();
     const view = this.widget.scene.camera.viewMatrix;
     const canvas = this.widget.scene.canvas;

@@ -3,7 +3,8 @@ import { keepPreviousData, QueryClient, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { decodeFields } from '../map/fields';
 import { alignFrames } from '../map/WeatherController';
-import type { WeatherLayerDef } from '../map/weatherCatalog';
+import { siteLayerDef, type RadarSite } from '../map/radar';
+import { weatherLayer, type WeatherLayerDef } from '../map/weatherCatalog';
 import { useAppStore } from '../state/store';
 import {
   fetchEarthquakes,
@@ -16,6 +17,8 @@ import {
   fetchStatus,
   fetchGfsHour,
   fetchGfsMeta,
+  fetchPath,
+  fetchRadarSites,
   fetchReverseGeocode,
   fetchWeatherFrames,
 } from './api';
@@ -145,8 +148,8 @@ export function useSourceStatus() {
 /** Frames of a weather layer, every source lined up on one timeline. Refreshed every few minutes. */
 export function useWeatherFrames(def: WeatherLayerDef | null) {
   return useQuery({
-    queryKey: ['weather-frames', def?.id],
-    enabled: def != null && def.kind === 'raster',
+    queryKey: ['weather-frames', def?.id, def?.sources.map((s) => s.tile).join(',')],
+    enabled: def != null && def.kind === 'raster' && def.sources.length > 0,
     refetchInterval: def?.timeline === 'daily' ? 30 * 60_000 : 3 * 60_000,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -235,4 +238,50 @@ export function useReverseGeocode(lat: number | null, lon: number | null) {
     staleTime: Infinity,
     gcTime: 60 * 60_000,
   });
+}
+
+/** Towns in a storm's path, if it keeps its motion. */
+export function useStormPath(
+  q: { lat: number; lon: number; toward: number; speedKt: number; minutes: number } | null,
+) {
+  return useQuery({
+    queryKey: [
+      'path',
+      q &&
+        `${q.lat.toFixed(3)},${q.lon.toFixed(3)},${Math.round(q.toward)},${Math.round(q.speedKt)},${q.minutes}`,
+    ],
+    queryFn: ({ signal }) => fetchPath(q!, signal),
+    enabled: q != null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export const radarSitesQuery = {
+  queryKey: ['radar-sites'],
+  queryFn: ({ signal }: { signal?: AbortSignal }) => fetchRadarSites(signal).then((r) => r.sites),
+  staleTime: Infinity,
+};
+
+/** The NWS radar network (changes rarely, loaded once). */
+export function useRadarSites(enabled = true) {
+  return useQuery({ ...radarSitesQuery, enabled });
+}
+
+/**
+ * The weather layer on the map, ready to draw: storm radar layers are bound
+ * to the chosen radar here (null until one is chosen).
+ */
+export function useActiveWeather(): {
+  base: WeatherLayerDef | null;
+  def: WeatherLayerDef | null;
+  site: RadarSite | null;
+} {
+  const base = weatherLayer(useAppStore((s) => s.weather));
+  const siteId = useAppStore((s) => s.radarSite);
+  const sites = useRadarSites(base?.site != null).data;
+  return useMemo(() => {
+    if (!base?.site) return { base, def: base, site: null };
+    const site = sites?.find((s) => s.id === siteId) ?? null;
+    return { base, def: site ? siteLayerDef(base, site) : null, site };
+  }, [base, sites, siteId]);
 }

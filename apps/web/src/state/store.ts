@@ -72,6 +72,10 @@ interface AppState {
   setWeather: (id: string | null) => void;
   setWeatherFrame: (frame: number) => void;
   setWeatherPlaying: (playing: boolean) => void;
+  /** The radar a storm radar layer shows; `radarPinned` false means "follow the map". */
+  radarSite: string | null;
+  radarPinned: boolean;
+  setRadarSite: (id: string | null, pinned: boolean) => void;
   setMode: (mode: Mode) => void;
   setTheme: (theme: Theme) => void;
   setLiveWindow: (window: LiveWindow) => void;
@@ -166,6 +170,14 @@ export const useAppStore = create<AppState>()(
       setWeather: (weather) => set({ weather, weatherFrame: -1, weatherPlaying: false }),
       setWeatherFrame: (weatherFrame) => set({ weatherFrame }),
       setWeatherPlaying: (weatherPlaying) => set({ weatherPlaying }),
+      radarSite: null,
+      radarPinned: false,
+      setRadarSite: (radarSite, radarPinned) =>
+        set((s) =>
+          s.radarSite === radarSite
+            ? { radarPinned }
+            : { radarSite, radarPinned, weatherFrame: -1 },
+        ),
       setMode: (mode) => set({ mode }),
       setTheme: (theme) => {
         document.documentElement.dataset.theme = theme;

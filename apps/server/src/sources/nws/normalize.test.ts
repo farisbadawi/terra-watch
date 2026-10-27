@@ -31,7 +31,14 @@ describe('NWS alerts (real sample)', () => {
     expect(warning.details.alertType).toBe('warning');
     expect(warning.details.tornadoDetection).toBe('RADAR INDICATED');
     expect(warning.details.maxHailIn).toBe(1);
-    expect(warning.details.motion).toEqual({ dirDeg: 252, speedKt: 16 });
+    // From 252 degrees, so heading toward 72 (east northeast), with the storm's position at 04:45 UTC.
+    expect(warning.details.motion).toEqual({
+      dirDeg: 72,
+      speedKt: 16,
+      lat: 31.8,
+      lon: -105.86,
+      time: '2026-10-26T04:45:00.000Z',
+    });
     expect(warning.details.pds).toBe(false);
     expect(warning.severity).toBe(3);
     expect(warning.sourceUrl).toMatch(/^https:\/\/forecast\.weather\.gov\/MapClick\.php\?lat=/);
@@ -92,6 +99,16 @@ describe('NWS alerts (real sample)', () => {
 describe('NWS text helpers', () => {
   it('parses storm motion and shortens long area lists', () => {
     expect(parseMotion(null)).toBeNull();
+    // 311 degrees is where the storm comes from; the warning text says "moving southeast".
+    expect(parseMotion('2026-10-26T19:26:00-00:00...storm...311DEG...4KT...33.13,-105.31')).toEqual(
+      {
+        dirDeg: 131,
+        speedKt: 4,
+        lat: 33.13,
+        lon: -105.31,
+        time: '2026-10-26T19:26:00.000Z',
+      },
+    );
     expect(shortArea('A, NM; B, NM; C, NM; D, NM', 2)).toBe('A, NM; B, NM and 2 more');
   });
 });

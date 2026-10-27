@@ -14,7 +14,10 @@ let switching = false;
  * while still hidden; only then do the two crossfade, so the switch never
  * shows a half drawn map or a blurry globe.
  */
-export async function switchSurface(target: Surface) {
+export async function switchSurface(
+  target: Surface,
+  toView?: { lat: number; lon: number; zoom: number },
+) {
   const s = useAppStore.getState();
   if (s.surface === target || switching) return;
   switching = true;
@@ -22,13 +25,15 @@ export async function switchSurface(target: Surface) {
     const width = window.innerWidth;
     if (target === 'map') {
       const g = globeController.current?.centerState();
-      const view = g
-        ? {
-            lat: g.lat,
-            lon: g.lon,
-            zoom: Math.min(17, Math.max(1.8, zoomForGlobeHeight(g.height, g.lat, width))),
-          }
-        : undefined;
+      const view =
+        toView ??
+        (g
+          ? {
+              lat: g.lat,
+              lon: g.lon,
+              zoom: Math.min(17, Math.max(1.8, zoomForGlobeHeight(g.height, g.lat, width))),
+            }
+          : undefined);
       const map = mapEngineRef.current;
       if (map && view) {
         map.jumpTo(view);
@@ -63,4 +68,11 @@ export function surfaceStyle(active: boolean): React.CSSProperties {
         pointerEvents: 'none',
         transition: 'opacity 450ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 450ms',
       };
+}
+
+/** Shows a place on the map: flies there if the map is open, otherwise switches to it already in place. */
+export async function showOnMap(view: { lat: number; lon: number; zoom: number }) {
+  if (useAppStore.getState().surface === 'map')
+    mapEngineRef.current?.flyTo(view.lat, view.lon, view.zoom);
+  else await switchSurface('map', view);
 }

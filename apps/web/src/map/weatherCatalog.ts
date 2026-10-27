@@ -18,7 +18,9 @@ export type WeatherLayerId =
   | 'wind'
   | 'temperature'
   | 'rain-forecast'
-  | 'snow-depth';
+  | 'snow-depth'
+  | 'storm-reflectivity'
+  | 'storm-velocity';
 
 export interface WeatherSource {
   /** Gateway tile layer id. */
@@ -35,6 +37,8 @@ export interface WeatherLegend {
   high: string;
   /** Meteorologist mode label, with units. */
   pro?: { low: string; high: string };
+  /** A short line under the legend, for colors outside the ramp. */
+  note?: string;
   /** A second ramp in the same layer, such as snow in a precipitation map. */
   alt?: { label: string; stops: string[] };
 }
@@ -45,6 +49,11 @@ export interface WeatherLayerDef {
   hint: string;
   /** Raster layers draw tiles; field layers draw decoded model grids (wind, temperature). */
   kind: 'raster' | 'field';
+  /**
+   * Single radar layers: the NEXRAD product, bound to one radar at a time
+   * (map/radar.ts `siteLayerDef` fills in the source).
+   */
+  site?: 'bref' | 'bvel';
   /** For field layers: which GFS field to shade. Wind also animates particles. */
   field?: 'wind' | 't2m' | 'prate' | 'snod';
   /** Bottom to top. */
@@ -265,6 +274,67 @@ export const WEATHER_LAYERS: WeatherLayerDef[] = [
     credit: 'GHRSST MUR, NASA JPL, via GIBS',
   },
 ];
+
+const NEXRAD_CREDIT = 'NOAA National Weather Service NEXRAD, served by NCEP';
+
+/** One radar up close, the way forecasters watch storms. Colors sampled from the NCEP legends. */
+WEATHER_LAYERS.push(
+  {
+    id: 'storm-reflectivity',
+    label: 'Storm radar',
+    hint: 'One NWS radar up close: rain and hail in fine detail, every 4 to 6 minutes (US)',
+    kind: 'raster',
+    site: 'bref',
+    sources: [],
+    frames: 12,
+    timeline: 'observed',
+    opacity: 0.9,
+    legend: {
+      stops: [
+        '#5d71a6',
+        '#5db1ca',
+        '#0ed414',
+        '#096009',
+        '#edb927',
+        '#b60c0d',
+        '#eb9dfd',
+        '#7800e2',
+      ],
+      low: 'Light rain',
+      high: 'Hail',
+      pro: { low: '10 dBZ', high: '70 dBZ' },
+    },
+    credit: NEXRAD_CREDIT,
+  },
+  {
+    id: 'storm-velocity',
+    label: 'Rotation (velocity)',
+    hint: 'Wind toward the radar in green, away in red: a tight red and green pair means rotation',
+    kind: 'raster',
+    site: 'bvel',
+    sources: [],
+    frames: 12,
+    timeline: 'observed',
+    opacity: 0.9,
+    legend: {
+      stops: [
+        '#300399',
+        '#2ed3de',
+        '#a7efdd',
+        '#02ba02',
+        '#4a6e3f',
+        '#751e22',
+        '#df0000',
+        '#ffa9c4',
+        '#fea667',
+      ],
+      low: 'Toward the radar',
+      high: 'Away',
+      note: 'Purple: the radar could not measure the speed there (range folding).',
+    },
+    credit: NEXRAD_CREDIT,
+  },
+);
 
 const GFS_CREDIT = 'Forecast: NOAA NCEP GFS, 1 degree';
 
