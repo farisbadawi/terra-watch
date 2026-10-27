@@ -282,7 +282,8 @@ function placed(view: View, minute: number, features: ReturnType<typeof supercel
     // Keep labels on screen: a long label hanging off the edge is no help.
     const lx = Math.max(56, Math.min(view.w - 56, ax + (c.dx / n) * len));
     // The top row holds the clock and product chips, so labels stay below it.
-    const ly = Math.max(52, Math.min(view.h - 22, ay + (c.dy / n) * len));
+    // Labels that sit above their line keep clear of the chips along the top edge.
+    const ly = Math.max(c.dy < -0.3 ? 82 : 56, Math.min(view.h - 22, ay + (c.dy / n) * len));
     return { c, ax, ay, lx, ly };
   });
 }
