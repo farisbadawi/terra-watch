@@ -9,6 +9,8 @@ import { registerEventRoutes } from './routes/events';
 import { registerLiveRoutes } from './routes/live';
 import { registerStatusRoutes } from './routes/status';
 import { registerTileRoutes } from './routes/tiles';
+import { registerWeatherRoutes } from './routes/weather';
+import { createGfsSource } from './sources/gfs/source';
 import { createLiveSources } from './sources/live';
 import { createTileSource } from './sources/tiles/source';
 import { createUsgsSource } from './sources/usgs/source';
@@ -36,16 +38,13 @@ export async function buildApp({ env, fetch, now = Date.now, logger }: AppOption
   const cache = new SwrCache(512, now);
   const health = new SourceHealthRegistry(now);
   const usgs = createUsgsSource({ http, cache, health, now });
-  const live = createLiveSources({
-    http,
-    cache,
-    health,
-    now,
-    ...(env.CACHE_DIR ? { cacheDir: env.CACHE_DIR } : {}),
-  });
+  const disk = env.CACHE_DIR ? { cacheDir: env.CACHE_DIR } : {};
+  const live = createLiveSources({ http, cache, health, now, ...disk });
+  const gfs = createGfsSource({ http, cache, health, now, ...disk });
 
   registerEventRoutes(app, { usgs });
   registerLiveRoutes(app, { live });
+  registerWeatherRoutes(app, { gfs });
   registerStatusRoutes(app, { health });
   registerTileRoutes(app, {
     tiles: createTileSource({
@@ -56,7 +55,9 @@ export async function buildApp({ env, fetch, now = Date.now, logger }: AppOption
     }),
   });
 
-  app.decorate('warm', () => live.warm());
+  app.decorate('warm', async () => {
+    await Promise.allSettled([live.warm(), gfs.warm()]);
+  });
   return app;
 }
 
