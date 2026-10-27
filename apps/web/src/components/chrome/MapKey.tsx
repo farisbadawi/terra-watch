@@ -13,8 +13,8 @@ const FIRE_RAMP = ['#b8361a', '#e8661a', '#ff9a3c', '#ffd27a', '#fff2cf'];
 
 function Row({ icon, title, hint }: { icon: ReactNode; title: string; hint?: string }) {
   return (
-    <li className="flex items-center gap-3 py-1.5">
-      <span className="flex w-8 shrink-0 items-center justify-center">{icon}</span>
+    <li className="flex items-center gap-3 py-2">
+      <span className="flex w-14 shrink-0 items-center justify-center">{icon}</span>
       <span className="min-w-0">
         <span className="block text-sm text-ink">{title}</span>
         {hint && <span className="block text-xs text-ink-3">{hint}</span>}
@@ -41,7 +41,8 @@ export function MapKey() {
       label="Map key"
       side="top"
       align="end"
-      className="max-h-[min(72vh,620px)] w-[300px] overflow-y-auto p-4"
+      fitViewport
+      className="w-[320px] overflow-y-auto overscroll-contain p-4"
       trigger={(props) => (
         <Tooltip content="Map key" side="left">
           <button
@@ -56,7 +57,7 @@ export function MapKey() {
       )}
     >
       <h2 className="eyebrow">Map key</h2>
-      <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
         {groups.map((g) => (
           <li key={g} className="flex items-center gap-2 text-sm text-ink-2">
             <HazardBadge
@@ -69,13 +70,13 @@ export function MapKey() {
         ))}
       </ul>
 
-      <h3 className="label mt-4">Markers</h3>
+      <h3 className="label mt-5">Markers</h3>
       <ul className="mt-1">
         <Row
           icon={
-            <span className="flex items-end gap-1">
+            <span className="flex items-center gap-1.5">
               <span
-                className="size-2 rounded-full"
+                className="size-1.5 rounded-full"
                 style={{ background: `var(${quake.colorToken})` }}
               />
               <HazardBadge meta={quake} size="xs" />
@@ -83,9 +84,7 @@ export function MapKey() {
             </span>
           }
           title="Bigger means stronger"
-          hint={
-            pro ? 'Small dots are minor events (severity 0 and 1)' : 'Small dots are minor events'
-          }
+          hint={'Small dots are minor events'}
         />
         <Row
           icon={
@@ -100,10 +99,9 @@ export function MapKey() {
         <Row
           icon={
             <span
-              className="num flex size-7 items-center justify-center rounded-full text-[11px] font-semibold text-[#0b0d12]"
+              className="num flex size-7 items-center justify-center rounded-full bg-[#0e0f13] text-[11px] font-semibold text-[#f5f6f8]"
               style={{
-                background: `var(${quake.colorToken})`,
-                boxShadow: '0 0 0 2px rgb(255 255 255 / 0.9)',
+                boxShadow: `inset 0 0 0 2px var(--globe-hazard-earthquake), 0 2px 6px -2px rgb(0 0 0 / 0.5)`,
               }}
             >
               12
@@ -124,7 +122,7 @@ export function MapKey() {
 
       {(layers.warnings || layers.watches || layers.groups.storms) && (
         <>
-          <h3 className="label mt-3">Areas</h3>
+          <h3 className="label mt-4">Areas</h3>
           <ul className="mt-1">
             {layers.warnings && (
               <Row

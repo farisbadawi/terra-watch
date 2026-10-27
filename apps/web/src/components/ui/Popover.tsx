@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ease } from '../../design/motion';
 import { cn } from './cn';
 
@@ -16,6 +16,8 @@ interface PopoverProps {
   side?: 'bottom' | 'top';
   label: string;
   className?: string;
+  /** Cap the height to the room between the trigger and the top (or bottom) of the window. */
+  fitViewport?: boolean;
 }
 
 /** Click popover: closes on Escape and outside click, and returns focus to its trigger. */
@@ -26,6 +28,7 @@ export function Popover({
   side = 'bottom',
   label,
   className,
+  fitViewport = false,
 }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -50,6 +53,14 @@ export function Popover({
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
+  // Fit the panel to the room between its trigger and the window edge (leaving the toolbar clear).
+  useLayoutEffect(() => {
+    if (!open || !fitViewport || !root.current || !panel.current) return;
+    const r = root.current.getBoundingClientRect();
+    const room = side === 'top' ? r.top - 76 : window.innerHeight - r.bottom - 16;
+    panel.current.style.maxHeight = `${Math.max(200, room)}px`;
+  }, [open, fitViewport, side]);
 
   const close = () => setOpen(false);
 
