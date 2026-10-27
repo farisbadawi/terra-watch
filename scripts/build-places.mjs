@@ -52,6 +52,8 @@ for (const line of readFileSync(path.join(dir, 'cities15000.txt'), 'utf8').split
     Number(c[14]) || 0,
   ];
   const admin = adminNames.get(`${cc}.${a1}`) ?? null;
+  // Seat of government rank: 3 national capital, 2 first level (state), 1 second level, 0 other.
+  const rank = { PPLC: 3, PPLA: 2, PPLA2: 1 }[c[7]] ?? 0;
   cities.push([
     name,
     ascii === name ? 0 : ascii,
@@ -60,6 +62,7 @@ for (const line of readFileSync(path.join(dir, 'cities15000.txt'), 'utf8').split
     Number(lat.toFixed(3)),
     Number(lon.toFixed(3)),
     pop,
+    rank,
   ]);
   if (!byCountry.has(cc)) byCountry.set(cc, []);
   byCountry.get(cc).push({ lat, lon, pop });
@@ -98,7 +101,16 @@ writeFileSync(
     attribution: 'GeoNames (geonames.org), CC BY 4.0',
     generated: new Date().toISOString().slice(0, 10),
     columns: {
-      cities: ['name', 'asciiName or 0', 'countryCode', 'admin1', 'lat', 'lon', 'population'],
+      cities: [
+        'name',
+        'asciiName or 0',
+        'countryCode',
+        'admin1',
+        'lat',
+        'lon',
+        'population',
+        'rank',
+      ],
       countries: ['name', 'code', 'lat', 'lon', 'population', 'extentDeg'],
     },
     countryNames,

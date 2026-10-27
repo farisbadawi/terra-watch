@@ -4,6 +4,7 @@ import {
   firesResponseSchema,
   geocodeResponseSchema,
   liveEventsResponseSchema,
+  reverseGeocodeResponseSchema,
   mesoscaleResponseSchema,
   spcOutlookResponseSchema,
   statusResponseSchema,
@@ -115,3 +116,10 @@ export async function fetchGfsHour(hour: number, signal?: AbortSignal): Promise<
   if (!res.ok) throw new ApiError(`Forecast unavailable (${res.status})`, res.status);
   return res.arrayBuffer();
 }
+
+export const fetchReverseGeocode = (lat: number, lon: number, signal?: AbortSignal) =>
+  get(
+    `/geocode/reverse?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`,
+    reverseGeocodeResponseSchema,
+    signal,
+  );

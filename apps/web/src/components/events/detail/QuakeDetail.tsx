@@ -33,6 +33,7 @@ export function QuakeDetail({ event, onClose }: { event: EarthquakeEvent; onClos
       event={event}
       onClose={onClose}
       source={{ label: 'USGS Earthquake Hazards Program', linkLabel: 'View on USGS' }}
+      place="water"
       hero={
         <div className="mt-5 flex items-end gap-5">
           <div>

@@ -24,6 +24,7 @@ export function AlertDetail({ event, onClose }: { event: AlertEvent; onClose: ()
       onClose={onClose}
       kicker={d.event}
       source={{ label: 'NOAA National Weather Service', linkLabel: 'Forecast for this area' }}
+      place="none"
       hero={
         <div className="mt-5">
           <p className="label">{warning ? 'Warning ends in' : 'Watch ends in'}</p>

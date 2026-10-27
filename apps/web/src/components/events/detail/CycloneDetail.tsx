@@ -1,6 +1,7 @@
 import type { CycloneEvent } from '@terra/shared';
 import { heading, ktToKmh, ktToMph, trackMotion } from '../../../lib/hazardFormat';
-import { utcTime } from '../../../lib/format';
+import { relativeTime, utcTime } from '../../../lib/format';
+import { useNow } from '../../../lib/hooks';
 import { useAppStore } from '../../../state/store';
 import { ConceptChip } from '../../../learn/ConceptChip';
 import { IntensityChart } from './IntensityChart';
@@ -32,6 +33,7 @@ export function CycloneDetail({ event, onClose }: { event: CycloneEvent; onClose
       event={event}
       onClose={onClose}
       kicker={d.classLabel}
+      when={<CycloneWhen event={event} />}
       source={{
         label: sourceLabel,
         linkLabel: event.source === 'nhc' ? 'NHC graphics' : 'Event report',
@@ -151,5 +153,27 @@ export function CycloneDetail({ event, onClose }: { event: CycloneEvent; onClose
         ]}
       />
     </DetailShell>
+  );
+}
+
+/** Cyclones are ongoing: lead with when the position was last fixed, then when the storm formed. */
+function CycloneWhen({ event }: { event: CycloneEvent }) {
+  const now = useNow();
+  const pro = useAppStore((s) => s.mode === 'meteorologist');
+  const fixes = [
+    ...event.details.pastTrack.map((p) => p.time),
+    event.updatedTime,
+    event.details.advisory?.issued,
+  ].filter((t): t is string => !!t);
+  const last = fixes.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a), event.startTime);
+  const formed = new Date(event.startTime).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+  return (
+    <>
+      Position {relativeTime(last, now)}
+      {pro && <> ({utcTime(last, false)})</>} · formed {formed}
+    </>
   );
 }

@@ -77,7 +77,13 @@ export function IntensityChart({
           <line x1={nowX} x2={nowX} y1={pad.t} y2={H - pad.b} stroke="var(--color-line-strong)" />
         )}
         {nowX != null && (
-          <text x={nowX + 4} y={pad.t + 8} className="fill-ink-3 text-[9px]">
+          // Inside the plot: to the left of the line when the line is near the right edge.
+          <text
+            x={nowX > W - 40 ? nowX - 4 : nowX + 4}
+            y={pad.t + 8}
+            textAnchor={nowX > W - 40 ? 'end' : 'start'}
+            className="fill-ink-3 text-[9px]"
+          >
             Now
           </text>
         )}

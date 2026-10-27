@@ -16,6 +16,7 @@ import {
   fetchStatus,
   fetchGfsHour,
   fetchGfsMeta,
+  fetchReverseGeocode,
   fetchWeatherFrames,
 } from './api';
 
@@ -222,4 +223,16 @@ export function defaultFrame(
       best = i;
   });
   return best;
+}
+
+/** Where a point is, in words (nearest notable town, the sea it is over). Never changes, so cached for good. */
+export function useReverseGeocode(lat: number | null, lon: number | null) {
+  const key = lat == null || lon == null ? null : `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  return useQuery({
+    queryKey: ['reverse', key],
+    queryFn: ({ signal }) => fetchReverseGeocode(lat!, lon!, signal),
+    enabled: key != null,
+    staleTime: Infinity,
+    gcTime: 60 * 60_000,
+  });
 }

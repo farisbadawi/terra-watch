@@ -26,6 +26,7 @@ export function StormReportDetail({
       onClose={onClose}
       kicker={kind}
       source={{ label: 'NOAA Storm Prediction Center (preliminary)', linkLabel: "Today's reports" }}
+      place="water"
       hero={
         <div className="mt-5 grid grid-cols-2 gap-2">
           {d.reportType === 'tornado' && (

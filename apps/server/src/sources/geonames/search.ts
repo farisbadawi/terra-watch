@@ -8,6 +8,8 @@ type CityRow = [
   lat: number,
   lon: number,
   pop: number,
+  /** Seat of government: 3 national capital, 2 state or province, 1 county or district, 0 other. */
+  rank?: number,
 ];
 type CountryRow = [name: string, cc: string, lat: number, lon: number, pop: number, extent: number];
 

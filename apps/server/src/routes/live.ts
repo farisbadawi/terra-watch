@@ -1,19 +1,31 @@
 import { readFile } from 'node:fs/promises';
-import { liveWindowSchema, type GeocodeResponse } from '@terra/shared';
+import { liveWindowSchema, type GeocodeResponse, type ReverseGeocodeResponse } from '@terra/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { nearestPlace, seaAt, type MarineData } from '../sources/geonames/reverse';
 import { buildIndex, searchPlaces, type PlacesData } from '../sources/geonames/search';
 import type { LiveSources } from '../sources/live';
 
 const PLACES_FILE = new URL('../../data/places.json', import.meta.url);
+const MARINE_FILE = new URL('../../data/marine.json', import.meta.url);
+
+/** Loads a JSON data file once, on first use, and retries after a failure. */
+function lazyJson<T>(file: URL) {
+  let value: Promise<T> | null = null;
+  return () => {
+    value ??= readFile(file, 'utf8').then((raw) => JSON.parse(raw) as T);
+    value.catch(() => {
+      value = null;
+    });
+    return value;
+  };
+}
 
 /** Loads the GeoNames index once, on the first search. */
-function placeIndex() {
+function placeIndex(data: () => Promise<PlacesData>) {
   let index: Promise<ReturnType<typeof buildIndex>> | null = null;
   return () => {
-    index ??= readFile(PLACES_FILE, 'utf8').then((raw) =>
-      buildIndex(JSON.parse(raw) as PlacesData),
-    );
+    index ??= data().then(buildIndex);
     index.catch(() => {
       index = null;
     });
@@ -39,7 +51,10 @@ async function respond<T>(
 }
 
 export function registerLiveRoutes(app: FastifyInstance, deps: { live: LiveSources }) {
-  const places = placeIndex();
+  const placesData = lazyJson<PlacesData>(PLACES_FILE);
+  const marine = lazyJson<MarineData>(MARINE_FILE);
+  const places = placeIndex(placesData);
+  const reverseCache = new Map<string, ReverseGeocodeResponse>();
 
   app.get('/api/events/live', async (request, reply) => {
     const q = z.object({ window: liveWindowSchema.default('week') }).safeParse(request.query);
@@ -90,6 +105,39 @@ export function registerLiveRoutes(app: FastifyInstance, deps: { live: LiveSourc
   app.get('/api/mesoscale', async (request, reply) =>
     respond(request, reply, 120, () => deps.live.mesoscale(), 'Mesoscale discussions'),
   );
+
+  app.get('/api/geocode/reverse', async (request, reply) => {
+    const q = z
+      .object({
+        lat: z.coerce.number().min(-90).max(90),
+        lon: z.coerce.number().min(-180).max(180),
+      })
+      .safeParse(request.query);
+    if (!q.success) return reply.code(400).send({ error: 'Expected ?lat= and ?lon= in degrees.' });
+    // Rounded to about a kilometer: plenty for "310 km west of Nagasaki".
+    const lat = Math.round(q.data.lat * 100) / 100;
+    const lon = Math.round(q.data.lon * 100) / 100;
+    const key = `${lat},${lon}`;
+    try {
+      let body = reverseCache.get(key);
+      if (!body) {
+        const [data, seas] = await Promise.all([
+          placesData(),
+          marine().catch(() => ({ areas: [] })),
+        ]);
+        body = { lat, lon, place: nearestPlace(data, lat, lon), water: seaAt(seas, lat, lon) };
+        reverseCache.set(key, body);
+        if (reverseCache.size > 5000) reverseCache.delete(reverseCache.keys().next().value!);
+      }
+      reply.header('Cache-Control', 'public, max-age=86400');
+      return body;
+    } catch (error) {
+      request.log.error({ err: error }, 'Place index missing');
+      return reply
+        .code(503)
+        .send({ error: 'Place lookup is not set up. Run node scripts/build-places.mjs.' });
+    }
+  });
 
   app.get('/api/geocode', async (request, reply) => {
     const q = z.object({ q: z.string().trim().min(1).max(80) }).safeParse(request.query);

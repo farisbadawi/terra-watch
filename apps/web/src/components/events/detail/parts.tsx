@@ -1,8 +1,10 @@
 import { HAZARDS, SEVERITY_DESCRIPTIONS, type HazardEvent } from '@terra/shared';
-import { ArrowUpRight, Check, ChevronRight, GraduationCap, Link2, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronRight, GraduationCap, Link2, MapPin, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { localTime, relativeTime, utcTime } from '../../../lib/format';
 import { useNow } from '../../../lib/hooks';
+import { coordinates, describeLocation } from '../../../lib/location';
+import { useReverseGeocode } from '../../../data/queries';
 import { moduleForConcept } from '../../../learn/registry';
 import type { ConceptKey } from '../../../learn/types';
 import { useAppStore } from '../../../state/store';
@@ -20,6 +22,8 @@ export function DetailShell({
   hero,
   children,
   source,
+  when,
+  place = 'full',
 }: {
   event: HazardEvent;
   onClose: () => void;
@@ -28,6 +32,14 @@ export function DetailShell({
   hero?: ReactNode;
   children: ReactNode;
   source: { label: string; linkLabel: string };
+  /** Replaces the time line under the title (cyclones show their last position time). */
+  when?: ReactNode;
+  /**
+   * Where it is, in words. `full`: sea and nearest town; `water`: only the
+   * sea (when the title already names the town, as USGS quake titles do);
+   * `none`: skip (warnings list their counties instead).
+   */
+  place?: 'full' | 'water' | 'none';
 }) {
   const mode = useAppStore((s) => s.mode);
   const now = useNow();
@@ -80,9 +92,16 @@ export function DetailShell({
             {event.title}
           </h2>
           <p className="num mt-1.5 text-sm text-ink-3">
-            {relativeTime(event.startTime, now)} ·{' '}
-            {mode === 'meteorologist' ? utcTime(event.startTime) : localTime(event.startTime)}
+            {when ?? (
+              <>
+                {relativeTime(event.startTime, now)} ·{' '}
+                {mode === 'meteorologist' ? utcTime(event.startTime) : localTime(event.startTime)}
+              </>
+            )}
           </p>
+          {place !== 'none' && (
+            <LocationLine event={event} mode={place} pro={mode === 'meteorologist'} />
+          )}
         </header>
         <div className="px-5 pb-6">
           {hero}
@@ -234,5 +253,40 @@ export function LearnLinks({
         })}
       </div>
     </Section>
+  );
+}
+
+/** Where the event is: the sea it is over and the nearest notable town, plus coordinates for forecasters. */
+function LocationLine({
+  event,
+  mode,
+  pro,
+}: {
+  event: HazardEvent;
+  mode: 'full' | 'water';
+  pro: boolean;
+}) {
+  const [lon, lat] = event.anchor;
+  const r = useReverseGeocode(lat, lon);
+  const words = r.data
+    ? describeLocation(r.data, {
+        overWater: event.hazardType === 'tropical-cyclone' ? 'Over the' : 'In the',
+      })
+    : null;
+  const parts = [words?.water, mode === 'full' ? words?.nearby : null].filter(Boolean) as string[];
+  if (!parts.length && !pro) return null;
+  return (
+    <p className="mt-3 flex items-start gap-1.5 text-sm text-ink-2">
+      <MapPin className="mt-0.5 size-3.5 shrink-0 text-ink-3" aria-hidden />
+      <span>
+        {parts.join(', ')}
+        {pro && (
+          <span className="num text-ink-3">
+            {parts.length ? ' · ' : ''}
+            {coordinates(lat, lon)}
+          </span>
+        )}
+      </span>
+    </p>
   );
 }

@@ -401,3 +401,24 @@ export type Place = z.infer<typeof placeSchema>;
 
 export const geocodeResponseSchema = z.object({ query: z.string(), places: z.array(placeSchema) });
 export type GeocodeResponse = z.infer<typeof geocodeResponseSchema>;
+
+/** Where a point is, in words: the nearest notable town and the sea it is over, if any. */
+export const reverseGeocodeResponseSchema = z.object({
+  lat: z.number(),
+  lon: z.number(),
+  place: z
+    .object({
+      name: z.string(),
+      admin1: z.string().nullable(),
+      country: z.string(),
+      countryCode: z.string(),
+      /** Great circle distance from the place to the point, km. */
+      distanceKm: z.number(),
+      /** Direction from the place to the point, degrees clockwise from north. */
+      bearingDeg: z.number(),
+    })
+    .nullable(),
+  /** Named sea or ocean the point lies in (Natural Earth marine areas), if any. */
+  water: z.string().nullable(),
+});
+export type ReverseGeocodeResponse = z.infer<typeof reverseGeocodeResponseSchema>;
