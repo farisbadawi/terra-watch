@@ -102,3 +102,16 @@ export const fetchWeatherFrames = (layer: string, count: number, signal?: AbortS
     weatherFramesSchema,
     signal,
   );
+
+const gfsMetaSchema = z.object({ run: z.string(), hours: z.array(z.number().int()) });
+
+/** The newest complete GFS run and its forecast hours. */
+export const fetchGfsMeta = (signal?: AbortSignal) =>
+  get('/weather/gfs/meta', gfsMetaSchema, signal);
+
+/** One forecast hour of GFS fields, as the binary payload (decoded by map/fields.ts). */
+export async function fetchGfsHour(hour: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const res = await fetch(`${API_BASE}/weather/gfs?hour=${hour}`, { signal: signal ?? null });
+  if (!res.ok) throw new ApiError(`Forecast unavailable (${res.status})`, res.status);
+  return res.arrayBuffer();
+}

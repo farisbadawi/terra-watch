@@ -116,6 +116,15 @@ Rendering choices:
 - **TanStack Query** (`data/queries.ts`): earthquakes and the live feed poll every 60 s, fires every 15 minutes (switching to raw detections for the view below 1,800 km), and the outlook and MDs only while their layers are on. Every query keeps the previous data on screen while the next loads.
 - **One list for everything**: `useVisibleEvents` applies the toggles and sorts by significance (severity first, then warnings and cyclones, then recency) or time. The list, the digest, `J`/`K`, and the globe's label all read from it.
 
+## Map view (apps/web/src/map)
+
+MapLibre GL with OpenFreeMap vector tiles (Liberty for light, Fiord for dark) or a hybrid of EOX Sentinel-2 imagery with Liberty's roads and labels. Hazard markers are the same DOM elements as on the globe (`globe/markerDom.ts`), clustered per hazard with Supercluster, with the same label collision rule. Warnings, cones, tracks, fires, and the SPC outlook are native map layers under the style's labels. Switching between the globe and the map converts camera height to zoom through the field of view (`lib/surfaceView.ts`), so the view does not move; the globe stops rendering while hidden.
+
+Weather layers (`map/weatherCatalog.ts`) come in two kinds:
+
+- **Imagery** through the gateway tile proxy (`/api/tiles/:layer/:key/:z/:x/:y.png`, an allow list in `sources/tiles/catalog.ts`). Frame lists come from GIBS DescribeDomains and WMS time dimensions (`/api/weather/frames`); slots GIBS lists before their tiles exist are dropped. Composites line their sources up on one timeline. Each frame gets its own raster layers, built on demand and crossfaded, so playback does not reload tiles.
+- **Model fields** from GFS (`/api/weather/gfs?hour=`, decoded by the gateway's own GRIB2 decoder): painted into a Web Mercator image per hour, sampled at true latitude, and shown as a canvas source. Wind adds a particle layer that advects a few thousand particles through the field each frame.
+
 ## Learn (apps/web/src/learn)
 
 Interactive explainers, one folder per module under `learn/modules/`, discovered with `import.meta.glob`, so adding a module touches no shared file. Each module declares the concepts it explains (`ef`, `saffir-simpson`, `hail-size`, `watch-warning`, ...). Anywhere a value of that kind appears, a `ConceptChip` or a Learn link opens the module focused on that value (an EF3 opens on EF3, a 1.75 inch hail report on golf ball hail), and `?learn=<id>&focus=<value>` deep links work too. Modules are lazy loaded, share a small kit (`Stage`, `StepSlider`, `Readout`, `Fact`, `QuickCheck`, `useFrame`, `useInView`), respect reduced motion, end with a short quiz, and cite their sources; progress is kept in the browser.

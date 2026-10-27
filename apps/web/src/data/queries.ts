@@ -1,6 +1,7 @@
 import { isEarthquake, type EarthquakeEvent, type HazardEvent } from '@terra/shared';
 import { keepPreviousData, QueryClient, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { decodeFields } from '../map/fields';
 import { alignFrames } from '../map/WeatherController';
 import type { WeatherLayerDef } from '../map/weatherCatalog';
 import { useAppStore } from '../state/store';
@@ -13,6 +14,8 @@ import {
   fetchPlaces,
   fetchSpcOutlook,
   fetchStatus,
+  fetchGfsHour,
+  fetchGfsMeta,
   fetchWeatherFrames,
 } from './api';
 
@@ -159,4 +162,64 @@ export function useWeatherFrames(def: WeatherLayerDef | null) {
       return alignFrames(layer, bySource).slice(-layer.frames);
     },
   });
+}
+
+/** The newest GFS run and its forecast hours. */
+export function useGfsMeta(enabled: boolean) {
+  return useQuery({
+    queryKey: ['gfs-meta'],
+    queryFn: ({ signal }) => fetchGfsMeta(signal),
+    enabled,
+    refetchInterval: 15 * 60_000,
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** Decoded GFS fields for one forecast hour of the current run. */
+export function useGfsHour(run: string | undefined, hour: number | null) {
+  return useQuery({
+    queryKey: ['gfs', run, hour],
+    queryFn: async ({ signal }) => decodeFields(await fetchGfsHour(hour!, signal)),
+    enabled: run != null && hour != null,
+    staleTime: Infinity,
+    gcTime: 20 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * The timeline of any weather layer: observed frames for imagery, forecast
+ * hours for model fields. `key` is the tile key or the forecast hour.
+ */
+export function useLayerFrames(def: WeatherLayerDef | null): Array<{ time: string; key: string }> {
+  const raster = useWeatherFrames(def?.kind === 'raster' ? def : null);
+  const meta = useGfsMeta(def?.kind === 'field');
+  return useMemo(() => {
+    if (!def) return [];
+    if (def.kind === 'raster')
+      return (raster.data ?? []).map((f) => ({ time: f.time, key: f.time }));
+    const m = meta.data;
+    if (!m) return [];
+    const run = Date.parse(m.run);
+    return m.hours.map((h) => ({
+      time: new Date(run + h * 3_600_000).toISOString(),
+      key: String(h),
+    }));
+  }, [def, raster.data, meta.data]);
+}
+
+/** Where a timeline opens: the newest observation, or the forecast hour nearest to now. */
+export function defaultFrame(
+  frames: ReadonlyArray<{ time: string }>,
+  def: WeatherLayerDef | null,
+  now = Date.now(),
+): number {
+  if (!frames.length) return -1;
+  if (def?.timeline !== 'forecast') return frames.length - 1;
+  let best = 0;
+  frames.forEach((f, i) => {
+    if (Math.abs(Date.parse(f.time) - now) < Math.abs(Date.parse(frames[best]!.time) - now))
+      best = i;
+  });
+  return best;
 }

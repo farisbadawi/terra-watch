@@ -20,7 +20,18 @@ import { alertStyle, coneStyle, pointStyle, type Mode } from '../globe/styles';
 import { token } from '../globe/sprites';
 import { unwrap, unwrapGeometry } from './geo';
 import { hybridStyle } from './hybridStyle';
+import {
+  MERCATOR_MAX_LAT,
+  PRECIP_RAMP,
+  renderMercator,
+  SNOW_RAMP,
+  TEMPERATURE_RAMP,
+  WIND_RAMP,
+  type FieldSet,
+  type Grid,
+} from './fields';
 import { WeatherController, type WeatherFrame } from './WeatherController';
+import { WindParticles } from './WindParticles';
 import type { WeatherLayerDef } from './weatherCatalog';
 
 export type MapBase = 'streets' | 'satellite';
@@ -115,6 +126,11 @@ export class MapEngine {
   private base: MapBase = 'streets';
   private weather: WeatherController | null = null;
   private weatherFrame = -1;
+  private field: { def: WeatherLayerDef; fields: FieldSet; canvas: HTMLCanvasElement } | null =
+    null;
+  private particles: WindParticles | null = null;
+  private readonly fieldCanvases = new Map<string, HTMLCanvasElement>();
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private destroyed = false;
 
   constructor(
@@ -139,6 +155,8 @@ export class MapEngine {
       this.installLayers();
       this.refreshAreas();
       this.weather?.reinstall();
+      this.installField();
+      this.dimFires();
     });
     this.map.on('moveend', () => this.refreshMarkers());
     // Some OpenFreeMap styles reference icons their sprite does not include; answer with an empty one.
@@ -245,6 +263,7 @@ export class MapEngine {
         : null;
     if (this.weather && this.styleReady)
       this.weather.show(this.weatherFrame < 0 ? frames.length - 1 : this.weatherFrame);
+    this.dimFires();
   }
 
   showWeatherFrame(frame: number) {
@@ -253,7 +272,87 @@ export class MapEngine {
     this.weather.show(frame < 0 ? this.weather.frameCount - 1 : frame);
   }
 
+  /**
+   * Shows a model field (temperature, rain, snow, wind) for one forecast hour,
+   * or none. Rendered images are kept per run and hour, so scrubbing back is instant.
+   */
+  setField(def: WeatherLayerDef | null, fields: FieldSet | null) {
+    if (!def || def.kind !== 'field' || !fields) {
+      this.field = null;
+      this.removeField();
+      this.particles?.destroy();
+      this.particles = null;
+      this.dimFires();
+      return;
+    }
+    const key = `${def.id}:${fields.header.run}:${fields.header.hour}`;
+    let canvas = this.fieldCanvases.get(key);
+    if (!canvas) {
+      canvas = renderField(def, fields);
+      this.fieldCanvases.set(key, canvas);
+      // Keep the cache small: one layer's 17 hours.
+      if (this.fieldCanvases.size > 20)
+        this.fieldCanvases.delete(this.fieldCanvases.keys().next().value!);
+    }
+    this.field = { def, fields, canvas };
+    this.installField();
+    this.dimFires();
+    const { u, v } = fields.grids;
+    if (def.field === 'wind' && u && v) {
+      if (this.particles) this.particles.setWind(u, v);
+      else this.particles = new WindParticles(this.map, u, v, this.reducedMotion);
+    } else {
+      this.particles?.destroy();
+      this.particles = null;
+    }
+  }
+
+  private removeField() {
+    if (this.map.getLayer('wx-field')) this.map.removeLayer('wx-field');
+    if (this.map.getSource('wx-field')) this.map.removeSource('wx-field');
+  }
+
+  private installField() {
+    if (!this.styleReady || !this.field) return;
+    this.removeField();
+    const m = MERCATOR_MAX_LAT;
+    this.map.addSource('wx-field', {
+      type: 'canvas',
+      canvas: this.field.canvas,
+      animate: false,
+      coordinates: [
+        [-180, m],
+        [180, m],
+        [180, -m],
+        [-180, -m],
+      ],
+    });
+    this.map.addLayer(
+      {
+        id: 'wx-field',
+        type: 'raster',
+        source: 'wx-field',
+        paint: {
+          'raster-opacity': this.field.def.opacity,
+          'raster-fade-duration': 0,
+          'raster-resampling': 'linear',
+        },
+      },
+      this.weatherBefore(),
+    );
+  }
+
   /** Weather draws under our hazard areas and the map's labels. */
+  /** Satellite fire dots step back while a weather layer is on, so the weather reads. */
+  private dimFires() {
+    if (!this.styleReady || !this.map.getLayer('tw-fires')) return;
+    this.map.setPaintProperty(
+      'tw-fires',
+      'circle-opacity',
+      this.weather || this.field ? 0.3 : 0.85,
+    );
+  }
+
   private weatherBefore() {
     if (this.map.getLayer('tw-outlook-fill')) return 'tw-outlook-fill';
     return this.map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
@@ -714,3 +813,22 @@ export class MapEngine {
 }
 
 export type { StyleSpecification };
+
+/** Wind speed in km/h from the u and v components. */
+function windSpeed(u: Grid, v: Grid): Grid {
+  const data = new Float32Array(u.data.length);
+  for (let i = 0; i < data.length; i++) data[i] = Math.hypot(u.data[i]!, v.data[i]!) * 3.6;
+  return { ...u, name: 'speed', unit: 'km/h', data };
+}
+
+function renderField(def: WeatherLayerDef, fields: FieldSet): HTMLCanvasElement {
+  const g = fields.grids;
+  if (def.field === 'wind' && g.u && g.v) return renderMercator(windSpeed(g.u, g.v), WIND_RAMP);
+  if (def.field === 't2m' && g.t2m)
+    return renderMercator(g.t2m, TEMPERATURE_RAMP, (k) => k - 273.15);
+  // kg m-2 s-1 is mm/s.
+  if (def.field === 'prate' && g.prate)
+    return renderMercator(g.prate, PRECIP_RAMP, (x) => x * 3600);
+  if (def.field === 'snod' && g.snod) return renderMercator(g.snod, SNOW_RAMP, (m) => m * 100);
+  return document.createElement('canvas');
+}

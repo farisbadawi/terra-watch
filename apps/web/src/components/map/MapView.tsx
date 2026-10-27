@@ -1,7 +1,19 @@
 import { isAlert, type HazardEvent } from '@terra/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
-import { useAllEvents, useFires, useSpcOutlook, useWeatherFrames } from '../../data/queries';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchGfsHour } from '../../data/api';
+import {
+  defaultFrame,
+  useAllEvents,
+  useFires,
+  useGfsHour,
+  useGfsMeta,
+  useLayerFrames,
+  useSpcOutlook,
+  useWeatherFrames,
+} from '../../data/queries';
+import { decodeFields } from '../../map/fields';
 import { mapController } from '../../globe/controller';
 import type { HoverInfo } from '../../globe/GlobeEngine';
 import { mapEngineRef, switchSurface } from '../../lib/switchSurface';
@@ -37,7 +49,17 @@ export function MapView() {
   const active = surface === 'map';
   const weatherDef = weatherLayer(useAppStore((s) => s.weather));
   const weatherFrame = useAppStore((s) => s.weatherFrame);
-  const weatherFrames = useWeatherFrames(active ? weatherDef : null);
+  const weatherFrames = useWeatherFrames(
+    active && weatherDef?.kind === 'raster' ? weatherDef : null,
+  );
+  const frames = useLayerFrames(active ? weatherDef : null);
+  const frameIndex =
+    weatherFrame < 0 ? defaultFrame(frames, weatherDef) : Math.min(weatherFrame, frames.length - 1);
+  const isField = weatherDef?.kind === 'field';
+  const meta = useGfsMeta(active && isField);
+  const hour = isField && frames[frameIndex] ? Number(frames[frameIndex]!.key) : null;
+  const fieldData = useGfsHour(isField ? meta.data?.run : undefined, hour);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!container.current) return;
@@ -95,13 +117,37 @@ export function MapView() {
   useEffect(() => engineRef.current?.setTheme(theme), [theme]);
   useEffect(() => engineRef.current?.setBase(mapBase), [mapBase]);
   useEffect(
-    () => engineRef.current?.setWeather(weatherDef, weatherFrames.data ?? []),
+    () =>
+      engineRef.current?.setWeather(
+        weatherDef?.kind === 'raster' ? weatherDef : null,
+        weatherFrames.data ?? [],
+      ),
     [weatherDef, weatherFrames.data],
   );
   useEffect(
-    () => engineRef.current?.showWeatherFrame(weatherFrame),
-    [weatherFrame, weatherFrames.data],
+    () => engineRef.current?.showWeatherFrame(frameIndex),
+    [frameIndex, weatherFrames.data],
   );
+  useEffect(
+    () =>
+      engineRef.current?.setField(
+        isField ? weatherDef : null,
+        isField ? (fieldData.data ?? null) : null,
+      ),
+    [isField, weatherDef, fieldData.data],
+  );
+  // Preload the next forecast hour so playback never waits.
+  useEffect(() => {
+    const run = meta.data?.run;
+    const next = frames[(frameIndex + 1) % Math.max(1, frames.length)];
+    if (!isField || !run || !next) return;
+    const h = Number(next.key);
+    void queryClient.prefetchQuery({
+      queryKey: ['gfs', run, h],
+      queryFn: async ({ signal }) => decodeFields(await fetchGfsHour(h, signal)),
+      staleTime: Infinity,
+    });
+  }, [isField, meta.data?.run, frames, frameIndex, queryClient]);
   useEffect(() => engineRef.current?.setMode(mode), [mode]);
   useEffect(() => engineRef.current?.setVisibility(layers), [layers]);
   useEffect(() => engineRef.current?.setEvents(events as HazardEvent[]), [events]);

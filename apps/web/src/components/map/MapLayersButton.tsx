@@ -1,19 +1,27 @@
 import {
   Ban,
   CloudLightning,
+  CloudRain,
+  CloudSnow,
   Cloudy,
   Droplets,
   Flame,
   Layers,
+  MountainSnow,
   Radar,
   Satellite,
-  Snowflake,
   Thermometer,
+  ThermometerSnowflake,
   Waves,
   Wind,
   type LucideIcon,
 } from 'lucide-react';
-import { WEATHER_LAYERS, type WeatherLayerId } from '../../map/weatherCatalog';
+import { Fragment } from 'react';
+import {
+  WEATHER_LAYERS,
+  type WeatherLayerDef,
+  type WeatherLayerId,
+} from '../../map/weatherCatalog';
 import { useAppStore } from '../../state/store';
 import { cn } from '../ui/cn';
 import { Popover } from '../ui/Popover';
@@ -37,16 +45,67 @@ const BASES = [
 const ICONS: Record<WeatherLayerId, LucideIcon> = {
   satellite: Satellite,
   clouds: Cloudy,
-  infrared: Thermometer,
+  infrared: ThermometerSnowflake,
   radar: Radar,
   rain: Droplets,
   lightning: CloudLightning,
-  snow: Snowflake,
+  snow: MountainSnow,
   smoke: Flame,
   sea: Waves,
   wind: Wind,
-  temperature: Wind,
+  temperature: Thermometer,
+  'rain-forecast': CloudRain,
+  'snow-depth': CloudSnow,
 };
+
+const GROUPS: Array<{ title: string; match: (l: WeatherLayerDef) => boolean }> = [
+  { title: 'Now', match: (l) => l.timeline === 'observed' },
+  { title: 'Forecast, next 48 hours', match: (l) => l.timeline === 'forecast' },
+  { title: 'Daily views', match: (l) => l.timeline === 'daily' },
+];
+
+function LayerOption({
+  id,
+  label,
+  hint,
+  icon: Icon,
+  on,
+  onSelect,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  on: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      data-layer={id}
+      onClick={onSelect}
+      className={cn(
+        'duration-fast flex items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors',
+        on ? 'bg-active' : 'hover:bg-hover',
+      )}
+    >
+      <span
+        className={cn(
+          'flex size-8 shrink-0 items-center justify-center rounded-lg shadow-[inset_0_0_0_1px_var(--color-line)]',
+          on ? 'bg-accent text-accent-ink' : 'bg-surface-raised text-ink-2',
+        )}
+      >
+        <Icon className="size-4" aria-hidden />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-ink">{label}</span>
+        <span className="block text-xs leading-snug text-ink-3">{hint}</span>
+      </span>
+    </button>
+  );
+}
 
 /** Base map and weather layers for the flat map. */
 export function MapLayersButton() {
@@ -60,7 +119,7 @@ export function MapLayersButton() {
       side="top"
       align="end"
       fitViewport
-      className="w-[300px] overflow-y-auto p-4"
+      className="w-[310px] overflow-y-auto overscroll-contain p-4"
       trigger={(props) => (
         <Tooltip content="Map layers" side="left">
           <button
@@ -108,38 +167,30 @@ export function MapLayersButton() {
 
       <h2 className="eyebrow mt-5">Weather</h2>
       <div className="mt-2 flex flex-col" role="radiogroup" aria-label="Weather layer">
-        {[{ id: null, label: 'None', hint: 'Just the map and hazards' }, ...WEATHER_LAYERS].map(
-          (l) => {
-            const on = weather === l.id;
-            const Icon = l.id ? ICONS[l.id] : Ban;
-            return (
-              <button
-                key={l.id ?? 'none'}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setWeather(l.id)}
-                className={cn(
-                  'duration-fast flex items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors',
-                  on ? 'bg-active' : 'hover:bg-hover',
-                )}
-              >
-                <span
-                  className={cn(
-                    'flex size-8 shrink-0 items-center justify-center rounded-lg shadow-[inset_0_0_0_1px_var(--color-line)]',
-                    on ? 'bg-accent text-accent-ink' : 'bg-surface-raised text-ink-2',
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-ink">{l.label}</span>
-                  <span className="block text-xs leading-snug text-ink-3">{l.hint}</span>
-                </span>
-              </button>
-            );
-          },
-        )}
+        <LayerOption
+          id="none"
+          label="None"
+          hint="Just the map and hazards"
+          icon={Ban}
+          on={weather == null}
+          onSelect={() => setWeather(null)}
+        />
+        {GROUPS.map((g) => (
+          <Fragment key={g.title}>
+            <p className="label px-2 pt-3 pb-1">{g.title}</p>
+            {WEATHER_LAYERS.filter(g.match).map((l) => (
+              <LayerOption
+                key={l.id}
+                id={l.id}
+                label={l.label}
+                hint={l.hint}
+                icon={ICONS[l.id]}
+                on={weather === l.id}
+                onSelect={() => setWeather(l.id)}
+              />
+            ))}
+          </Fragment>
+        ))}
       </div>
     </Popover>
   );

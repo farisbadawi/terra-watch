@@ -50,6 +50,14 @@ A live 3D globe of natural hazards and the history behind them, built for two au
 - A command palette (`Cmd K` or `/`) that searches places (GeoNames, offline), live events, layers, lessons, and actions.
 - **Learn**: interactive explainers that open from anything they explain. Tap an EF rating, a hurricane category, a hail size, or a warning tag to open its lesson focused on that value. Twelve so far: the EF scale, how a supercell makes a tornado, reading an SPC outlook, watch vs warning, hail sizes, hurricane categories and storm surge, how wildfire spreads, why floodwater is deadly, magnitude vs intensity, plate boundaries, how tsunamis travel, and the volcanic explosivity index. Every number in them comes from an agency or a cited study.
 
+### The redesign and the Map view
+
+- A neutral graphite interface where only hazard colors carry color, one sidebar (search, hazard tiles, a plain language briefing, every event), a toolbar, and map controls with a live compass. New mark: the planet's limb at sunrise.
+- Razor sharp hazard markers: vector pictogram badges drawn as DOM over the globe and the map, labels that never overlap, quiet clusters.
+- Smooth navigation at 60 fps: drag to spin, scroll to zoom toward the cursor, right drag to tilt, double click to dive in, N to face north.
+- **Map view** (`M`, or keep zooming in): OpenStreetMap streets down to building level, or satellite imagery with street names, with the same hazards on top. Zooming back out past the world returns to the globe at the same spot.
+- **Weather on the map**, each with a timeline you can play and scrub: live satellite (GOES, Himawari, Meteosat, every 10 minutes), worldwide infrared clouds, enhanced infrared, radar (US and Canada, every 5 minutes), worldwide rain, lightning, and daily snow cover, smoke, and sea temperature. Forecasts for the next 48 hours from NOAA GFS: animated wind, temperature, rain, and snow depth. Legends use each provider's own color map.
+
 ## Quick start
 
 Requirements: Node 22 or 24 (LTS recommended, see `.nvmrc`), npm 10 or newer, and a browser with WebGL 2.

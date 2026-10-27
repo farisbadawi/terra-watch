@@ -1,6 +1,6 @@
 import { Pause, Play } from 'lucide-react';
 import { useEffect } from 'react';
-import { useWeatherFrames } from '../../data/queries';
+import { defaultFrame, useLayerFrames } from '../../data/queries';
 import { relativeTime } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import { weatherLayer } from '../../map/weatherCatalog';
@@ -17,6 +17,16 @@ const fmtTime = (iso: string, daily: boolean) =>
       })
     : new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
+const forecastTime = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric' });
+
+/** "now", "in 6 hr", or "3 hr ago" for a forecast valid time. */
+function forecastOffset(iso: string, now: number): string {
+  const h = Math.round((Date.parse(iso) - now) / 3_600_000);
+  if (Math.abs(h) < 2) return 'now';
+  return h > 0 ? `in ${h} hr` : `${-h} hr ago`;
+}
+
 /** Play, pause, and scrub a weather layer's frames, with its legend. Shown on the map while a layer is on. */
 export function WeatherTimeline({ className = '' }: { className?: string }) {
   const def = weatherLayer(useAppStore((s) => s.weather));
@@ -25,27 +35,29 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
   const setFrame = useAppStore((s) => s.setWeatherFrame);
   const setPlaying = useAppStore((s) => s.setWeatherPlaying);
   const pro = useAppStore((s) => s.mode === 'meteorologist');
-  const frames = useWeatherFrames(def).data ?? [];
+  const frames = useLayerFrames(def);
   const now = useNow(30_000);
-  const index = frame < 0 ? frames.length - 1 : Math.min(frame, frames.length - 1);
+  const index = frame < 0 ? defaultFrame(frames, def) : Math.min(frame, frames.length - 1);
 
   useEffect(() => {
     if (!playing || frames.length < 2) return;
     const t = window.setInterval(
       () => {
         const s = useAppStore.getState();
-        const at = s.weatherFrame < 0 ? frames.length - 1 : s.weatherFrame;
+        const at =
+          s.weatherFrame < 0 ? defaultFrame(frames, weatherLayer(s.weather)) : s.weatherFrame;
         // Hold on the newest frame for a beat before looping.
         s.setWeatherFrame(at >= frames.length - 1 ? 0 : at + 1);
       },
-      def?.timeline === 'daily' ? 900 : 550,
+      def?.timeline === 'observed' ? 550 : 800,
     );
     return () => window.clearInterval(t);
-  }, [playing, frames.length, def?.timeline]);
+  }, [playing, frames, def?.timeline]);
 
   if (!def) return null;
   const current = frames[index];
   const daily = def.timeline === 'daily';
+  const forecast = def.timeline === 'forecast';
   return (
     <div
       className={cn(
@@ -69,9 +81,15 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
             <span className="num shrink-0 text-xs text-ink-2">
               {current ? (
                 <>
-                  {fmtTime(current.time, daily)}
+                  {forecast ? forecastTime(current.time) : fmtTime(current.time, daily)}
                   {!daily && (
-                    <span className="text-ink-3"> · {relativeTime(current.time, now)}</span>
+                    <span className="text-ink-3">
+                      {' '}
+                      ·{' '}
+                      {forecast
+                        ? forecastOffset(current.time, now)
+                        : relativeTime(current.time, now)}
+                    </span>
                   )}
                 </>
               ) : frames.length === 0 ? (

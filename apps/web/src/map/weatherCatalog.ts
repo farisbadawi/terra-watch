@@ -16,7 +16,9 @@ export type WeatherLayerId =
   | 'smoke'
   | 'sea'
   | 'wind'
-  | 'temperature';
+  | 'temperature'
+  | 'rain-forecast'
+  | 'snow-depth';
 
 export interface WeatherSource {
   /** Gateway tile layer id. */
@@ -43,6 +45,8 @@ export interface WeatherLayerDef {
   hint: string;
   /** Raster layers draw tiles; field layers draw decoded model grids (wind, temperature). */
   kind: 'raster' | 'field';
+  /** For field layers: which GFS field to shade. Wind also animates particles. */
+  field?: 'wind' | 't2m' | 'prate' | 'snod';
   /** Bottom to top. */
   sources: WeatherSource[];
   frames: number;
@@ -261,5 +265,90 @@ export const WEATHER_LAYERS: WeatherLayerDef[] = [
     credit: 'GHRSST MUR, NASA JPL, via GIBS',
   },
 ];
+
+const GFS_CREDIT = 'Forecast: NOAA NCEP GFS, 1 degree';
+
+/** Forecast fields from the NOAA GFS model, next 48 hours. Legends match map/fields.ts ramps. */
+WEATHER_LAYERS.push(
+  {
+    id: 'wind',
+    label: 'Wind',
+    hint: 'Animated wind forecast for the next 48 hours',
+    kind: 'field',
+    field: 'wind',
+    sources: [],
+    frames: 17,
+    timeline: 'forecast',
+    opacity: 1,
+    legend: {
+      stops: ['#2a6bb5', '#2fa3a0', '#c9c83a', '#e5752e', '#d12a4a', '#9b1fa6'],
+      low: 'Calm',
+      high: 'Storm force',
+      pro: { low: '10 km/h', high: '140 km/h' },
+    },
+    credit: GFS_CREDIT,
+  },
+  {
+    id: 'temperature',
+    label: 'Temperature',
+    hint: 'Air temperature forecast, 2 m above the ground',
+    kind: 'field',
+    field: 't2m',
+    sources: [],
+    frames: 17,
+    timeline: 'forecast',
+    opacity: 0.75,
+    legend: {
+      stops: [
+        '#3b0f6f',
+        '#3f7fe0',
+        '#cfeff2',
+        '#7fd38a',
+        '#e6e15a',
+        '#f7a43c',
+        '#e5462f',
+        '#8c1238',
+      ],
+      low: '-45 °C',
+      high: '42 °C',
+    },
+    credit: GFS_CREDIT,
+  },
+  {
+    id: 'rain-forecast',
+    label: 'Rain forecast',
+    hint: 'Where rain and snow will fall over the next 48 hours',
+    kind: 'field',
+    field: 'prate',
+    sources: [],
+    frames: 17,
+    timeline: 'forecast',
+    opacity: 0.85,
+    legend: {
+      stops: ['#4fb3ff', '#2f7fe8', '#36c35b', '#f2d33a', '#f2792f', '#d9264a', '#b31ab3'],
+      low: 'Light',
+      high: 'Heavy',
+      pro: { low: '0.2 mm/h', high: '60 mm/h' },
+    },
+    credit: GFS_CREDIT,
+  },
+  {
+    id: 'snow-depth',
+    label: 'Snow depth',
+    hint: 'Forecast snow on the ground',
+    kind: 'field',
+    field: 'snod',
+    sources: [],
+    frames: 17,
+    timeline: 'forecast',
+    opacity: 0.85,
+    legend: {
+      stops: ['#dff1ff', '#a9d4ff', '#6aa6f2', '#4a63d8', '#7a3fc2'],
+      low: '2 cm',
+      high: '2 m',
+    },
+    credit: GFS_CREDIT,
+  },
+);
 
 export const weatherLayer = (id: string | null) => WEATHER_LAYERS.find((l) => l.id === id) ?? null;
