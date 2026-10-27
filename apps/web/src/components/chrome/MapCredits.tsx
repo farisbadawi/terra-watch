@@ -5,6 +5,7 @@ import { useAppStore } from '../../state/store';
 export function MapCredits({ className = '' }: { className?: string }) {
   const credits = useCredits();
   const surface = useAppStore((s) => s.surface);
+  const mapBase = useAppStore((s) => s.mapBase);
   return (
     <p
       className={`rounded-md bg-[color-mix(in_oklab,var(--color-space)_55%,transparent)] px-2 py-1 text-[11px] leading-none text-ink-3 backdrop-blur-md ${className}`}
@@ -14,9 +15,9 @@ export function MapCredits({ className = '' }: { className?: string }) {
         ·
       </span>
       <span>
-        {surface === 'map'
-          ? 'Map © OpenFreeMap, OpenMapTiles, OpenStreetMap contributors'
-          : 'Imagery NASA, EOX'}
+        {surface !== 'map'
+          ? 'Imagery NASA, EOX'
+          : `${mapBase === 'satellite' ? 'Imagery Sentinel-2 cloudless 2016 by EOX · ' : ''}Map © OpenFreeMap, OpenMapTiles, OpenStreetMap contributors`}
       </span>
     </p>
   );
