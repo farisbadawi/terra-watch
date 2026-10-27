@@ -131,7 +131,11 @@ export default function EfScaleModule({ focus }: LearnModuleProps) {
           <StepSlider
             steps={STEPS}
             value={rating}
-            onChange={setRating}
+            onChange={(r) => {
+              setRating(r);
+              // A new rating replays the pass right away, so the change is visible at once.
+              if (!reduced && r !== rating) replay();
+            }}
             label="Enhanced Fujita rating"
             className="mt-4"
           />

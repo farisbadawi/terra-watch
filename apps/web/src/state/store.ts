@@ -191,7 +191,9 @@ export const useAppStore = create<AppState>()(
       openLearn: (moduleId, focus) =>
         set({ learn: { moduleId, ...(focus ? { focus } : {}) }, learnHubOpen: false }),
       closeLearn: () => set({ learn: null }),
-      setLearnHubOpen: (learnHubOpen) => set({ learnHubOpen }),
+      // The library replaces an open lesson, so it is never hidden behind it.
+      setLearnHubOpen: (learnHubOpen) =>
+        set(learnHubOpen ? { learnHubOpen, learn: null } : { learnHubOpen }),
       toggleGroup: (group, on) =>
         set((s) => ({
           layers: {
