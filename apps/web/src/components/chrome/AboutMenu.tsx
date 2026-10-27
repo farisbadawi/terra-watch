@@ -6,7 +6,8 @@ import { Tooltip } from '../ui/Tooltip';
 
 const SHORTCUTS: Array<[string, string]> = [
   ['1 / 2', 'Explorer or Meteorologist mode'],
-  ['J / K', 'Next or previous earthquake'],
+  ['J / K', 'Next or previous event'],
+  ['Cmd K or /', 'Search places, events, and layers'],
   ['Esc', 'Close the event panel'],
   ['+ / -', 'Zoom in or out'],
   ['0', 'Back to your region'],

@@ -6,6 +6,7 @@ import {
   isNaturalEvent,
   isStormReport,
   type HazardEvent,
+  type PictogramId,
   type Severity,
 } from '@terra/shared';
 import { depth, magnitude, relativeTime } from './format';
@@ -133,24 +134,14 @@ export function subtitleFor(e: HazardEvent, now = Date.now()): string {
     return `${wind}${d.movement ? ` · moving ${heading(d.movement.dirDeg)}` : ''} · ${d.agency}`;
   }
   if (isAlert(e)) {
-    const until = new Date(e.details.ends ?? e.details.expires).toLocaleTimeString(undefined, {
-      hour: 'numeric',
-      minute: '2-digit',
-    });
     const tags = [
-      e.details.emergency ? 'Emergency' : e.details.pds ? 'PDS' : null,
-      e.details.tornadoDetection === 'OBSERVED' ? 'Observed' : null,
+      e.details.emergency ? 'Emergency' : e.details.pds ? 'Particularly dangerous' : null,
+      e.details.tornadoDetection === 'OBSERVED' ? 'Tornado observed' : null,
     ].filter(Boolean);
-    return `Until ${until}${tags.length ? ` · ${tags.join(' · ')}` : ''} · ${e.details.sender.replace(/^NWS\s+/, 'NWS ')}`;
+    return [...tags, e.details.sender.replace(/^NWS\s+/, 'NWS ')].join(' · ');
   }
-  if (isStormReport(e)) return `${when} · ${e.details.county} County · preliminary report`;
-  if (isNaturalEvent(e)) {
-    const size =
-      e.magnitude != null && e.magnitudeUnit
-        ? ` · ${formatMeasure(e.magnitude, e.magnitudeUnit)}`
-        : '';
-    return `${when}${size} · ${e.details.agency ?? e.source.toUpperCase()}`;
-  }
+  if (isStormReport(e)) return `${when} · ${e.details.county} County, ${e.details.state}`;
+  if (isNaturalEvent(e)) return `${when} · ${e.details.agency ?? e.source.toUpperCase()}`;
   return when;
 }
 
@@ -264,4 +255,50 @@ export function digest(events: readonly HazardEvent[], limit = 3, now = Date.now
 export function significance(e: HazardEvent, now = Date.now()): number {
   const ageH = (now - Date.parse(e.startTime)) / 3_600_000;
   return e.severity * 10 + (isAlert(e) || isCyclone(e) ? 4 : 0) + Math.max(0, 6 - ageH / 12);
+}
+
+/** The one number a list row leads with, and a short caption under it. */
+export function rowMetric(e: HazardEvent, now = Date.now()): { value: string; caption?: string } {
+  if (isEarthquake(e)) return { value: `M${magnitude(e.magnitude)}` };
+  if (isCyclone(e)) {
+    const c = e.details.category ?? 0;
+    return { value: c > 0 ? `Cat ${c}` : e.details.classification === 'TD' ? 'TD' : 'TS' };
+  }
+  if (isAlert(e)) {
+    const ms = Date.parse(e.details.ends ?? e.details.expires) - now;
+    if (ms <= 0) return { value: 'Ended' };
+    const min = Math.round(ms / 60_000);
+    return {
+      value:
+        min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`,
+      caption: 'left',
+    };
+  }
+  if (isStormReport(e)) {
+    const d = e.details;
+    if (d.reportType === 'hail' && d.hailIn != null)
+      return { value: `${d.hailIn.toFixed(2).replace(/0$/, '')} in`, caption: 'hail' };
+    if (d.reportType === 'wind' && d.windMph != null)
+      return { value: `${d.windMph} mph`, caption: 'gust' };
+    return { value: d.rating ?? 'Tornado', caption: d.rating ? 'rating' : undefined };
+  }
+  if (e.magnitude != null && (e.magnitudeUnit === 'ha' || e.magnitudeUnit === 'acres')) {
+    const v = e.magnitude;
+    return {
+      value:
+        v >= 1000
+          ? `${(v / 1000).toFixed(v >= 10_000 ? 0 : 1)}k ${e.magnitudeUnit}`
+          : formatMeasure(v, e.magnitudeUnit),
+    };
+  }
+  return { value: '' };
+}
+
+/** Storm reports use the pictogram of what was reported. */
+export function glyphFor(event: HazardEvent): PictogramId {
+  if (event.details.kind === 'storm-report') {
+    const t = event.details.reportType;
+    return t === 'hail' ? 'hail' : t === 'wind' ? 'wind' : 'tornado';
+  }
+  return HAZARDS[event.hazardType].glyph;
 }

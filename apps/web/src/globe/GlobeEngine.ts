@@ -1,6 +1,9 @@
+import type { ImageryLayer } from 'cesium';
 import {
   Cartesian2,
   Cartesian3,
+  Cartesian4,
+  CameraEventType,
   CesiumWidget,
   ClockRange,
   ClockStep,
@@ -14,7 +17,9 @@ import {
   GeometryInstance,
   Ion,
   JulianDate,
+  KeyboardEventModifier,
   Material,
+  Matrix4,
   MaterialAppearance,
   Math as CesiumMath,
   Primitive,
@@ -22,6 +27,7 @@ import {
   ScreenSpaceEventHandler,
   ScreenSpaceEventType,
   SkyAtmosphere,
+  Transforms,
   VertexFormat,
 } from 'cesium';
 import {
@@ -46,7 +52,7 @@ import {
 import { createBaseImagery } from './imagery';
 import { AreaLayer, type AreaItem, type AreaPick } from './layers/AreaLayer';
 import { FireLayer } from './layers/FireLayer';
-import { PointLayer, type PointPick } from './layers/PointLayer';
+import { HtmlPointLayer, type PointPick, type ScreenItem } from './layers/HtmlPointLayer';
 import { TrackLayer } from './layers/TrackLayer';
 import { token } from './sprites';
 import { alertStyle, coneStyle, groupOf, pointStyle, type Mode } from './styles';
@@ -80,8 +86,19 @@ const POINT_GROUPS: HazardGroup[] = [
   'tornadoes',
   'earthquakes',
 ];
-const sepScreen = new Cartesian2();
-const sepOffset = new Cartesian2();
+/** Selected and hovered labels always win, then the layer's own priority. */
+const labelRank = (item: ScreenItem) =>
+  item.priority +
+  (item.el.classList.contains('is-selected')
+    ? 2000
+    : item.el.classList.contains('is-hover')
+      ? 1000
+      : 0);
+const northCenter = new Cartesian2();
+const northTarget = new Cartesian3();
+const northFrame = new Matrix4();
+const northVec4 = new Cartesian4();
+const northVec = new Cartesian3();
 
 export interface HoverInfo {
   pick: GlobePick;
@@ -96,6 +113,8 @@ export interface GlobeEngineOptions {
   onSelect?: (id: string | null) => void;
   onHover?: (hover: HoverInfo | null) => void;
   onFatal?: (error: unknown) => void;
+  /** The first time someone drags, scrolls, or pinches the globe (for the navigation hint). */
+  onInteract?: () => void;
   /** Camera settled somewhere new (debounced). */
   onViewChange?: (view: ViewInfo) => void;
   /** A click on an SPC outlook area. */
@@ -126,7 +145,10 @@ function rangeFor(event: HazardEvent): number {
  */
 export class GlobeEngine {
   readonly widget: CesiumWidget;
-  private readonly points = new Map<HazardGroup, PointLayer>();
+  private readonly points = new Map<HazardGroup, HtmlPointLayer>();
+  /** DOM layer above the canvas for markers, clusters, and labels. */
+  private readonly overlay: HTMLDivElement;
+  private cityLights: ImageryLayer | null = null;
   private readonly alerts: AreaLayer;
   private readonly cones: AreaLayer;
   private readonly outlook: AreaLayer;
@@ -160,6 +182,10 @@ export class GlobeEngine {
   private pointer: Cartesian2 | null = null;
   private pointerDirty = false;
   private hovered: string | null = null;
+  private hoverInfo: HoverInfo | null = null;
+  private dragging = false;
+  /** A press forwarded from a marker: the globe should not also treat it as a click on empty space. */
+  private suppressNextClick = false;
   private frame = 0;
   private destroyed = false;
   private readonly quality = new AdaptiveQuality();
@@ -203,6 +229,7 @@ export class GlobeEngine {
     globe.imageryLayers.add(imagery.blueMarble);
     globe.imageryLayers.add(imagery.sentinel);
     globe.imageryLayers.add(imagery.cityLights);
+    this.cityLights = imagery.cityLights;
     globe.baseColor = Color.fromCssColorString('#0a1424');
     globe.enableLighting = true;
     globe.showGroundAtmosphere = true;
@@ -233,11 +260,26 @@ export class GlobeEngine {
     scene.highDynamicRange = false;
     scene.postProcessStages.fxaa.enabled = !scene.msaaSupported;
 
+    // Map conventions: drag to spin, wheel or pinch to zoom (toward the cursor), right drag,
+    // middle drag, or Ctrl/Shift drag to tilt. Right drag no longer zooms, and look is off.
     const controller = scene.screenSpaceCameraController;
     controller.minimumZoomDistance = MIN_ZOOM_DISTANCE;
     controller.maximumZoomDistance = MAX_ZOOM_DISTANCE;
-    controller.inertiaSpin = 0.92;
-    controller.inertiaZoom = 0.82;
+    controller.inertiaSpin = 0.9;
+    controller.inertiaTranslate = 0.9;
+    controller.inertiaZoom = 0.72;
+    controller.zoomFactor = 4;
+    controller.maximumTiltAngle = CesiumMath.toRadians(72);
+    controller.enableLook = false;
+    controller.rotateEventTypes = CameraEventType.LEFT_DRAG;
+    controller.zoomEventTypes = [CameraEventType.WHEEL, CameraEventType.PINCH];
+    controller.tiltEventTypes = [
+      CameraEventType.RIGHT_DRAG,
+      CameraEventType.MIDDLE_DRAG,
+      CameraEventType.PINCH,
+      { eventType: CameraEventType.LEFT_DRAG, modifier: KeyboardEventModifier.CTRL },
+      { eventType: CameraEventType.LEFT_DRAG, modifier: KeyboardEventModifier.SHIFT },
+    ];
 
     scene.primitives.add(createLimbGlow());
     const reducedMotion = options.reducedMotion;
@@ -246,16 +288,34 @@ export class GlobeEngine {
     this.discussions = new AreaLayer(scene, { reducedMotion });
     this.cones = new AreaLayer(scene, { reducedMotion });
     this.alerts = new AreaLayer(scene, { reducedMotion });
-    this.tracks = new TrackLayer(scene, token('--globe-hazard-cyclone', '#3bf0fc'));
+    this.overlay = document.createElement('div');
+    this.overlay.className = 'tw-overlay';
+    container.appendChild(this.overlay);
+    this.tracks = new TrackLayer(scene, token('--globe-hazard-cyclone', '#3bf0fc'), this.overlay);
     this.fires = new FireLayer(scene);
+    // Gestures that start on a marker still move the globe: forward them to the canvas.
+    const forwardDown = (e: PointerEvent) => {
+      this.suppressNextClick = true;
+      scene.canvas.dispatchEvent(new PointerEvent('pointerdown', e));
+    };
+    const forwardWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      scene.canvas.dispatchEvent(new WheelEvent('wheel', e));
+    };
+    const noOverlayMenu = (e: Event) => e.preventDefault();
+    this.overlay.addEventListener('pointerdown', forwardDown);
+    this.overlay.addEventListener('wheel', forwardWheel, { passive: false });
+    this.overlay.addEventListener('contextmenu', noOverlayMenu);
     for (const group of POINT_GROUPS) {
       this.points.set(
         group,
-        new PointLayer(scene, {
+        new HtmlPointLayer(scene, {
           name: group,
-          reducedMotion,
+          container: this.overlay,
           clusterColor: token(`--globe-hazard-${groupColorName(group)}`, '#c2cbda'),
           style: (event, now) => pointStyle(event, now, this.mode),
+          onPick: (pick) => this.onPointPick(pick),
+          onHover: (pick, x, y) => this.setHover(pick ? { pick, x, y } : null),
         }),
       );
     }
@@ -287,6 +347,34 @@ export class GlobeEngine {
       (click: ScreenSpaceEventHandler.PositionedEvent) => this.handleClick(click.position),
       ScreenSpaceEventType.LEFT_CLICK,
     );
+    this.handler.setInputAction(
+      (click: ScreenSpaceEventHandler.PositionedEvent) => this.zoomTowards(click.position),
+      ScreenSpaceEventType.LEFT_DOUBLE_CLICK,
+    );
+
+    // Grab and grabbing cursors, so the globe reads as something you can hold and turn.
+    const canvas = scene.canvas;
+    canvas.style.cursor = 'grab';
+    const down = () => {
+      this.dragging = true;
+      canvas.style.cursor = 'grabbing';
+      this.options.onInteract?.();
+    };
+    const up = () => {
+      this.dragging = false;
+      window.setTimeout(() => (this.suppressNextClick = false), 0);
+      canvas.style.cursor = this.hoverInfo ? 'pointer' : 'grab';
+    };
+    const noMenu = (e: Event) => e.preventDefault();
+    canvas.addEventListener('pointerdown', down);
+    window.addEventListener('pointerup', up);
+    canvas.addEventListener('contextmenu', noMenu);
+    canvas.addEventListener('wheel', () => this.options.onInteract?.(), { passive: true });
+    this.removeListeners.push(() => {
+      canvas.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+      canvas.removeEventListener('contextmenu', noMenu);
+    });
 
     const leave = () => {
       this.pointer = null;
@@ -326,6 +414,7 @@ export class GlobeEngine {
   setMode(mode: Mode) {
     if (mode === this.mode) return;
     this.mode = mode;
+    this.tracks.setDetailed(mode === 'meteorologist');
     this.refresh();
   }
 
@@ -585,6 +674,75 @@ export class GlobeEngine {
     flyToPose(camera, pose, { duration: 1.8, reducedMotion: this.options.reducedMotion });
   }
 
+  /**
+   * Where north points on screen, in degrees clockwise from straight up, for
+   * the compass. Measured from the local north at the point in view, because
+   * the framing math can leave Cesium's heading and roll trading places when
+   * the camera looks almost straight down.
+   */
+  cameraState(): { north: number; tilted: boolean } {
+    const { scene } = this.widget;
+    const { camera } = scene;
+    northCenter.x = scene.canvas.clientWidth / 2;
+    northCenter.y = scene.canvas.clientHeight / 2;
+    const target =
+      camera.pickEllipsoid(northCenter, Ellipsoid.WGS84, northTarget) ??
+      Ellipsoid.WGS84.scaleToGeodeticSurface(camera.positionWC, northTarget);
+    if (!target) return { north: 0, tilted: false };
+    Transforms.eastNorthUpToFixedFrame(target, Ellipsoid.WGS84, northFrame);
+    Matrix4.getColumn(northFrame, 1, northVec4);
+    northVec.x = northVec4.x;
+    northVec.y = northVec4.y;
+    northVec.z = northVec4.z;
+    const up = Cartesian3.dot(northVec, camera.upWC);
+    const right = Cartesian3.dot(northVec, camera.rightWC);
+    return {
+      north: CesiumMath.toDegrees(Math.atan2(right, up)),
+      tilted: camera.pitch > CesiumMath.toRadians(-80),
+    };
+  }
+
+  /** Face north and look straight down again, over the same spot. */
+  resetNorth(animate = true) {
+    const { scene } = this.widget;
+    const { camera } = scene;
+    const center = new Cartesian2(scene.canvas.clientWidth / 2, scene.canvas.clientHeight / 2);
+    const target = camera.pickEllipsoid(center, Ellipsoid.WGS84);
+    const height = camera.positionCartographic.height;
+    const carto = target
+      ? Ellipsoid.WGS84.cartesianToCartographic(target)
+      : camera.positionCartographic;
+    const destination = Cartesian3.fromRadians(carto.longitude, carto.latitude, height);
+    const orientation = { heading: 0, pitch: -CesiumMath.PI_OVER_TWO, roll: 0 };
+    if (!animate || this.options.reducedMotion) camera.setView({ destination, orientation });
+    else
+      camera.flyTo({
+        destination,
+        orientation,
+        duration: 0.9,
+        easingFunction: EasingFunction.QUARTIC_IN_OUT,
+      });
+  }
+
+  /** Double click: glide in toward the point under the pointer. */
+  private zoomTowards(position: Cartesian2) {
+    const { camera } = this.widget.scene;
+    const target = camera.pickEllipsoid(position, Ellipsoid.WGS84);
+    if (!target) return;
+    const carto = Ellipsoid.WGS84.cartesianToCartographic(target);
+    const height = Math.max(MIN_ZOOM_DISTANCE * 4, camera.positionCartographic.height / 2.6);
+    const destination = Cartesian3.fromRadians(carto.longitude, carto.latitude, height);
+    const orientation = { heading: camera.heading, pitch: camera.pitch, roll: 0 };
+    if (this.options.reducedMotion) camera.setView({ destination, orientation });
+    else
+      camera.flyTo({
+        destination,
+        orientation,
+        duration: 0.8,
+        easingFunction: EasingFunction.QUARTIC_OUT,
+      });
+  }
+
   zoom(direction: 1 | -1) {
     const { camera } = this.widget.scene;
     const height = camera.positionCartographic.height;
@@ -593,9 +751,24 @@ export class GlobeEngine {
     else camera.zoomOut(amount * 1.4);
   }
 
-  /** Keyboard camera control for accessibility. */
-  nudge(axis: 'left' | 'right' | 'up' | 'down') {
+  /** Keyboard camera control for accessibility. Shift tilts instead of turning the globe. */
+  nudge(axis: 'left' | 'right' | 'up' | 'down', tilt = false) {
     const { camera } = this.widget.scene;
+    if (tilt) {
+      // Orbit the point in the middle of the view, the way a tilt gesture does.
+      const scene = this.widget.scene;
+      const center = new Cartesian2(scene.canvas.clientWidth / 2, scene.canvas.clientHeight / 2);
+      const target = camera.pickEllipsoid(center, Ellipsoid.WGS84);
+      if (!target) return;
+      const step = CesiumMath.toRadians(5);
+      camera.lookAtTransform(Transforms.eastNorthUpToFixedFrame(target));
+      if (axis === 'up' && camera.pitch < -CesiumMath.toRadians(20)) camera.rotateUp(step);
+      if (axis === 'down' && camera.pitch > -CesiumMath.PI_OVER_TWO + step) camera.rotateDown(step);
+      if (axis === 'left') camera.rotateRight(step);
+      if (axis === 'right') camera.rotateLeft(step);
+      camera.lookAtTransform(Matrix4.IDENTITY);
+      return;
+    }
     const height = camera.positionCartographic.height;
     const angle = CesiumMath.toRadians(Math.min(8, Math.max(0.05, height / 1_200_000)));
     if (axis === 'left') camera.rotateRight(angle);
@@ -618,6 +791,7 @@ export class GlobeEngine {
     window.clearTimeout(this.viewTimer);
     this.handler.destroy();
     for (const layer of this.points.values()) layer.destroy();
+    this.overlay.remove();
     for (const layer of [this.alerts, this.cones, this.outlook, this.discussions]) layer.destroy();
     this.tracks.destroy();
     this.fires.destroy();
@@ -637,66 +811,89 @@ export class GlobeEngine {
     const dark = theme === 'dark';
     if (scene.skyBox) scene.skyBox.show = dark;
     if (scene.sun) scene.sun.show = dark;
+    // The light theme is a daylight view: the whole planet lit, no night side, no city lights.
+    // The dark theme keeps the real terminator for the current time.
+    scene.globe.enableLighting = dark;
+    scene.globe.dynamicAtmosphereLighting = dark;
+    if (this.cityLights) this.cityLights.show = dark;
     // In light mode the canvas is transparent and a pale studio sky shows through from CSS.
     scene.backgroundColor = dark ? Color.BLACK : Color.TRANSPARENT;
     if (scene.skyAtmosphere) scene.skyAtmosphere.brightnessShift = dark ? 0.02 : -0.08;
   }
 
   /**
-   * Each layer keeps its own clusters apart from its own markers. This pass
-   * keeps cluster discs from stacking on one another on screen: higher
-   * priority layers (drawn last, earthquakes first) and earlier discs hold
-   * still and the rest slide aside. A few dozen discs, so a pairwise check
-   * per frame is cheap.
+   * Spaces the overlay each frame, across every layer: strong markers hold
+   * still, clusters slide off them and off each other, and labels are placed
+   * strongest first wherever their box is clear. Then each layer writes its
+   * transforms, snapped to device pixels.
    */
-  private separateClusters() {
-    const placed: Array<{ x: number; y: number; r: number }> = [];
-    const order = [...POINT_GROUPS].reverse();
-    for (const group of order) {
-      const layer = this.points.get(group);
-      if (!layer) continue;
-      for (const c of layer.visibleClusters()) {
-        const at = SceneTransforms.worldToWindowCoordinates(
-          this.widget.scene,
-          c.position,
-          sepScreen,
-        );
-        if (!at) continue;
-        const off = c.billboard.pixelOffset;
-        let x = at.x + off.x;
-        let y = at.y + off.y;
-        const r = c.size / 2;
-        let moved = false;
-        // Supercluster keeps a layer's own clusters apart on the map, but near the limb perspective squeezes them together too.
-        for (const o of placed) {
-          const need = r + o.r + 3;
-          const dx = x - o.x;
-          const dy = y - o.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist >= need) continue;
-          const ux = dist > 0.5 ? dx / dist : Math.SQRT1_2;
-          const uy = dist > 0.5 ? dy / dist : Math.SQRT1_2;
-          x += ux * (need - dist);
-          y += uy * (need - dist);
-          moved = true;
-        }
-        if (moved) {
-          sepOffset.x = x - at.x;
-          sepOffset.y = y - at.y;
-          c.billboard.pixelOffset = sepOffset;
-        }
-        placed.push({ x, y, r });
-      }
+  private layoutOverlay() {
+    const items: ScreenItem[] = [];
+    for (const group of [...POINT_GROUPS].reverse()) {
+      for (const item of this.points.get(group)?.screenItems() ?? [])
+        if (item.visible) items.push(item);
     }
+    const discs: Array<{ x: number; y: number; r: number }> = [];
+    for (const item of items)
+      if (item.kind === 'marker' && item.strong)
+        discs.push({ x: item.x, y: item.y, r: item.size / 2 });
+    for (const item of items) {
+      if (item.kind !== 'cluster') continue;
+      const r = item.size / 2;
+      let x = item.x;
+      let y = item.y;
+      for (const d of discs) {
+        const need = r + d.r + 4;
+        const dx = x - d.x;
+        const dy = y - d.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= need) continue;
+        const ux = dist > 0.5 ? dx / dist : Math.SQRT1_2;
+        const uy = dist > 0.5 ? dy / dist : -Math.SQRT1_2;
+        x += ux * (need - dist);
+        y += uy * (need - dist);
+      }
+      item.ox = x - item.x;
+      item.oy = y - item.y;
+      discs.push({ x, y, r });
+    }
+    const labelled = items.filter((i) => i.label).sort((a, b) => labelRank(b) - labelRank(a));
+    const boxes: Array<[number, number, number, number]> = [];
+    for (const item of labelled) {
+      const label = item.label!;
+      const x0 = item.x + item.ox + item.size / 2 + 4;
+      const x1 = x0 + label.width + 4;
+      const y0 = item.y + item.oy - label.height / 2 - 2;
+      const y1 = y0 + label.height + 4;
+      const clear =
+        boxes.every(([a0, b0, a1, b1]) => x1 < a0 || x0 > a1 || y1 < b0 || y0 > b1) &&
+        discs.every(
+          (d) =>
+            d.x === item.x + item.ox ||
+            d.x + d.r < x0 ||
+            d.x - d.r > x1 ||
+            d.y + d.r < y0 ||
+            d.y - d.r > y1,
+        );
+      label.shown = clear;
+      if (clear) boxes.push([x0, y0, x1, y1]);
+    }
+    const dpr = window.devicePixelRatio || 1;
+    for (const layer of this.points.values()) layer.flush(dpr);
+  }
+
+  private onPointPick(pick: PointPick) {
+    if (pick.kind === 'cluster') this.flyToCluster(pick);
+    else this.options.onSelect?.(pick.id);
   }
 
   private preUpdate() {
     this.frame++;
     const time = performance.now();
-    for (const layer of this.points.values()) layer.update(time);
-    this.separateClusters();
+    for (const layer of this.points.values()) layer.update();
+    this.layoutOverlay();
     this.alerts.update(time);
-    this.tracks.update();
+    this.tracks.update(window.devicePixelRatio || 1);
     this.fires.update();
     // Picking costs a render pass, so hover is resolved at most every other frame.
     if (this.pointerDirty && this.pointer && this.frame % 2 === 0) {
@@ -718,11 +915,16 @@ export class GlobeEngine {
     const id = info?.pick.kind === 'event' ? info.pick.id : null;
     this.hovered = id;
     for (const layer of this.points.values()) layer.setHovered(id);
-    this.widget.scene.canvas.style.cursor = info ? 'pointer' : '';
+    this.hoverInfo = info;
+    if (!this.dragging) this.widget.scene.canvas.style.cursor = info ? 'pointer' : 'grab';
     this.options.onHover?.(info);
   }
 
   private handleClick(position: Cartesian2) {
+    if (this.suppressNextClick) {
+      this.suppressNextClick = false;
+      return;
+    }
     const pick = this.pick(position);
     if (!pick) {
       this.options.onSelect?.(null);
@@ -797,19 +999,25 @@ function createLimbGlow(): Primitive {
 
 /**
  * Holds 60 fps on modest GPUs by stepping the render resolution down when
- * frames run long, and back up when there is headroom.
+ * frames run long, and back up when there is headroom. It never drops below
+ * the screen's native resolution (and never below 1.5x on Retina), so the
+ * globe never goes soft; markers and labels are DOM and always stay sharp.
  */
 class AdaptiveQuality {
-  private static readonly STEPS = [1, 0.85, 0.7, 0.55];
+  private static readonly STEPS = [1, 0.88, 0.75];
   private step = 0;
   private frames = 0;
   private windowStart = performance.now();
   private goodWindows = 0;
-  /** Cap at 2x device pixels; denser screens gain nothing visible beyond that. */
-  private readonly cap = Math.min(2, window.devicePixelRatio || 1) / (window.devicePixelRatio || 1);
+  private readonly dpr = window.devicePixelRatio || 1;
+  /** Render at most 2 device pixels per CSS pixel; denser screens gain nothing visible beyond that. */
+  private readonly ceiling = Math.min(2, this.dpr);
+  private readonly floor = Math.max(1, Math.min(this.ceiling, this.dpr >= 2 ? 1.5 : this.dpr));
 
+  /** Cesium's resolution scale is relative to the device pixel ratio. */
   get scale() {
-    return this.cap * (AdaptiveQuality.STEPS[this.step] ?? 1);
+    const ratio = Math.max(this.floor, this.ceiling * (AdaptiveQuality.STEPS[this.step] ?? 1));
+    return ratio / this.dpr;
   }
 
   sample(widget: CesiumWidget) {

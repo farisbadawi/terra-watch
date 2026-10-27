@@ -4,57 +4,60 @@
  * generate utilities; the globe engine reads the same custom properties at
  * runtime, so nothing is defined twice.
  *
+ * The interface is neutral graphite with a white accent, so the hazard colors
+ * are the only saturated color on screen and always carry meaning.
+ *
  * Palettes were validated with the dataviz palette checker:
- *   hazards  all-pairs CVD dE 9.1 (target 8), normal vision dE 17.3 (floor 15)
- *   severity ordinal ramp, single hue, monotone lightness, light end 3.06:1
- * Hazard colors sit above the usual chart lightness band on purpose: they are
- * emissive markers on imagery, not fills on a flat surface. Every hazard also
- * has its own glyph so identity never depends on color alone.
+ *   hazards   all-pairs CVD dE 9.1 (target 8), normal vision dE 17.3 (floor 15)
+ *   severity  ordinal: monotone lightness, every step 0.06 apart, one hue
+ *             family (yellow to magenta, 37 to 39 degrees), light end 3:1 on
+ *             the surface, in both themes
+ * Every hazard also has its own pictogram, and every severity its word, so
+ * nothing depends on color alone.
  */
 
 @theme static {
-  /* Typography */
-  /* Inter with optical sizing: text cuts at small sizes, display cuts for big numbers. */
+  /* Typography: Inter with optical sizing (text cuts small, display cuts large). */
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Only for code or raw identifiers. Data readouts use the sans with tabular figures. */
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
   --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
+  --text-2xs--line-height: 0.875rem;
   --text-xs: 0.75rem;
-  --text-xs--line-height: 1.125rem;
+  --text-xs--line-height: 1rem;
   --text-sm: 0.8125rem;
-  --text-sm--line-height: 1.25rem;
+  --text-sm--line-height: 1.125rem;
   --text-base: 0.875rem;
-  --text-base--line-height: 1.375rem;
-  --text-md: 1rem;
-  --text-md--line-height: 1.5rem;
-  --text-lg: 1.25rem;
-  --text-lg--line-height: 1.75rem;
-  --text-xl: 1.625rem;
-  --text-xl--line-height: 2rem;
-  --text-2xl: 2.25rem;
-  --text-2xl--line-height: 2.5rem;
-  --text-hero: 3.5rem;
+  --text-base--line-height: 1.25rem;
+  --text-md: 0.9375rem;
+  --text-md--line-height: 1.375rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 2.25rem;
+  --text-hero: 3rem;
   --text-hero--line-height: 1;
 
-  --tracking-tightest: -0.04em;
-  --tracking-tight: -0.02em;
-  --tracking-label: 0.08em;
+  --tracking-tightest: -0.035em;
+  --tracking-tight: -0.015em;
+  --tracking-label: 0;
 
   /* Spacing uses Tailwind's 4px step (--spacing: 0.25rem). Layout constants: */
-  --spacing-gutter: 1rem;
+  --spacing-gutter: 0.75rem;
   --spacing-topbar: 3.5rem;
   --spacing-panel: 22.5rem;
-  --spacing-detail: 25rem;
+  --spacing-detail: 24.5rem;
 
   /* Radii */
   --radius-xs: 6px;
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 28px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -72,34 +75,37 @@
   --animate-spin-slow: spin 1.2s linear infinite;
 
   /* Elevation and glass */
-  --blur-glass: 22px;
-  --blur-glass-strong: 32px;
+  --blur-glass: 28px;
+  --blur-glass-strong: 36px;
 
-  /* Semantic colors (dark "deep space" theme is the default) */
-  --color-space: #03050a;
-  --color-canvas: #05070d;
-  --color-surface: rgb(11 15 26 / 0.62);
-  --color-surface-strong: rgb(13 18 31 / 0.84);
-  --color-surface-solid: #0f1424;
-  --color-surface-raised: rgb(255 255 255 / 0.035);
-  --color-hover: rgb(255 255 255 / 0.05);
-  --color-active: rgb(255 255 255 / 0.085);
-  --color-line: rgb(170 190 235 / 0.1);
-  --color-line-strong: rgb(170 190 235 / 0.18);
-  --color-ink: #eef2f8;
-  --color-ink-2: #aeb8cb;
-  --color-ink-3: #8792a9;
-  --color-accent: #7cf5a0;
-  --color-accent-text: #7cf5a0;
-  --color-accent-ink: #03140a;
-  --color-accent-soft: rgb(124 245 160 / 0.13);
-  --color-accent-line: rgb(124 245 160 / 0.42);
+  /* Semantic colors (dark is the default) */
+  --color-space: #040506;
+  --color-canvas: #08090b;
+  --color-surface: rgb(16 17 21 / 0.8);
+  --color-surface-strong: rgb(21 22 27 / 0.94);
+  --color-surface-solid: #15161a;
+  --color-surface-raised: rgb(255 255 255 / 0.045);
+  --color-hover: rgb(255 255 255 / 0.06);
+  --color-active: rgb(255 255 255 / 0.1);
+  --color-line: rgb(255 255 255 / 0.075);
+  --color-line-strong: rgb(255 255 255 / 0.14);
+  --color-ink: #f5f6f8;
+  --color-ink-2: #b7bbc3;
+  --color-ink-3: #8b909a;
+  --color-accent: #f5f6f8;
+  --color-accent-text: #ffffff;
+  --color-accent-ink: #0b0c0f;
+  --color-accent-soft: rgb(255 255 255 / 0.08);
+  --color-accent-line: rgb(255 255 255 / 0.24);
+  --color-focus: #8ab4ff;
+  /* Pictogram color inside a hazard badge (dark on the bright dark theme hazard colors). */
+  --color-badge-ink: #0b0d12;
 
   /* Status (reserved meaning, always shipped with an icon and a label) */
-  --color-status-ok: #2fcf6d;
-  --color-status-warn: #fab219;
-  --color-status-serious: #ec835a;
-  --color-status-critical: #e5484d;
+  --color-status-ok: #34d47b;
+  --color-status-warn: #f5b83d;
+  --color-status-serious: #f0794a;
+  --color-status-critical: #f0524d;
 
   /* Hazard signature colors as used in the UI (marks next to labels) */
   --color-hazard-earthquake: #fdb42d;
@@ -110,21 +116,21 @@
   --color-hazard-flood: #5bb1fe;
   --color-hazard-other: #c2cbda;
 
-  /* Severity ramp, 0 Minor to 4 Extreme */
-  --color-severity-0: #765c56;
-  --color-severity-1: #af6552;
-  --color-severity-2: #e06d51;
-  --color-severity-3: #ff8162;
-  --color-severity-4: #fda893;
+  /* Severity, 0 Minor (neutral) then Low to Extreme: the familiar alert ramp */
+  --color-severity-0: #8b909a;
+  --color-severity-1: #f4d03f;
+  --color-severity-2: #f3902c;
+  --color-severity-3: #e5483a;
+  --color-severity-4: #b8267c;
 
   --shadow-hairline: inset 0 0 0 1px var(--color-line);
   --shadow-panel:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.05), 0 0 0 1px var(--color-line),
-    0 10px 30px -12px rgb(0 0 0 / 0.55), 0 30px 80px -30px rgb(0 0 0 / 0.65);
+    inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 2px 6px -1px rgb(0 0 0 / 0.3), 0 18px 48px -16px rgb(0 0 0 / 0.6);
   --shadow-popover:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--color-line-strong),
-    0 16px 40px -12px rgb(0 0 0 / 0.6);
-  --shadow-glow-accent: 0 0 0 1px var(--color-accent-line), 0 0 24px -4px rgb(124 245 160 / 0.45);
+    inset 0 1px 0 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 4px 12px -2px rgb(0 0 0 / 0.35), 0 24px 56px -18px rgb(0 0 0 / 0.7);
+  --shadow-glow-accent: 0 0 0 1px var(--color-accent-line), 0 0 24px -6px rgb(255 255 255 / 0.25);
 }
 
 /*
@@ -133,42 +139,44 @@
  */
 :root {
   --globe-hazard-earthquake: #fdb42d;
-  --globe-hazard-wildfire: #e8661a;
+  --globe-hazard-wildfire: #f07a2e;
   --globe-hazard-volcano: #fe54aa;
-  --globe-hazard-tornado: #b463fa;
+  --globe-hazard-tornado: #b974ff;
   --globe-hazard-cyclone: #3bf0fc;
   --globe-hazard-flood: #5bb1fe;
   --globe-hazard-other: #c2cbda;
-  --globe-selection: #7cf5a0;
+  --globe-selection: #ffffff;
   --globe-rim: #5b8cff;
 }
 
-/* Refined light theme: frosted white glass, the globe floats in a pale studio sky. */
+/* Light theme: white glass, the globe floats in a pale studio sky. */
 :root[data-theme='light'] {
   color-scheme: light;
-  --color-space: #dfe6f0;
-  --color-canvas: #eef2f7;
-  --color-surface: rgb(250 251 253 / 0.7);
-  --color-surface-strong: rgb(252 253 254 / 0.9);
+  --color-space: #e3e7ee;
+  --color-canvas: #f1f3f6;
+  --color-surface: rgb(252 252 253 / 0.82);
+  --color-surface-strong: rgb(255 255 255 / 0.95);
   --color-surface-solid: #ffffff;
-  --color-surface-raised: rgb(10 20 40 / 0.03);
-  --color-hover: rgb(10 20 40 / 0.045);
-  --color-active: rgb(10 20 40 / 0.08);
-  --color-line: rgb(20 35 70 / 0.1);
-  --color-line-strong: rgb(20 35 70 / 0.17);
-  --color-ink: #0a0f1c;
-  --color-ink-2: #3f4a5e;
-  --color-ink-3: #566176;
-  --color-accent: #0b9a5a;
-  --color-accent-text: #08693e;
+  --color-surface-raised: rgb(15 20 30 / 0.035);
+  --color-hover: rgb(15 20 30 / 0.05);
+  --color-active: rgb(15 20 30 / 0.085);
+  --color-line: rgb(15 20 30 / 0.09);
+  --color-line-strong: rgb(15 20 30 / 0.16);
+  --color-ink: #0c0e12;
+  --color-ink-2: #434852;
+  --color-ink-3: #636975;
+  --color-accent: #0c0e12;
+  --color-accent-text: #0c0e12;
   --color-accent-ink: #ffffff;
-  --color-accent-soft: rgb(11 154 90 / 0.1);
-  --color-accent-line: rgb(11 154 90 / 0.4);
+  --color-accent-soft: rgb(15 20 30 / 0.06);
+  --color-accent-line: rgb(15 20 30 / 0.22);
+  --color-focus: #2f6fe4;
+  --color-badge-ink: #ffffff;
 
-  --color-status-ok: #0c8f3f;
-  --color-status-warn: #b57a00;
-  --color-status-serious: #c4542a;
-  --color-status-critical: #c62f35;
+  --color-status-ok: #0d8a43;
+  --color-status-warn: #a86d00;
+  --color-status-serious: #bb4c22;
+  --color-status-critical: #c42f33;
 
   --color-hazard-earthquake: #c98500;
   --color-hazard-wildfire: #c4500f;
@@ -178,28 +186,28 @@
   --color-hazard-flood: #1f78d1;
   --color-hazard-other: #6b7a93;
 
-  --color-severity-0: #b9aaa6;
-  --color-severity-1: #d8957f;
-  --color-severity-2: #d56c4f;
-  --color-severity-3: #b94a32;
-  --color-severity-4: #8c2f1f;
+  --color-severity-0: #6b7280;
+  --color-severity-1: #b98300;
+  --color-severity-2: #b0520c;
+  --color-severity-3: #a3301e;
+  --color-severity-4: #7b1d4c;
 
   --shadow-panel:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.7), 0 0 0 1px var(--color-line),
-    0 10px 30px -14px rgb(20 35 70 / 0.22), 0 30px 70px -30px rgb(20 35 70 / 0.25);
+    inset 0 1px 0 0 rgb(255 255 255 / 0.8), 0 0 0 1px rgb(15 20 30 / 0.07),
+    0 2px 6px -1px rgb(15 20 30 / 0.08), 0 18px 44px -18px rgb(15 20 30 / 0.28);
   --shadow-popover:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.8), 0 0 0 1px var(--color-line-strong),
-    0 16px 40px -14px rgb(20 35 70 / 0.28);
-  --shadow-glow-accent: 0 0 0 1px var(--color-accent-line), 0 0 20px -6px rgb(11 154 90 / 0.35);
+    inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(15 20 30 / 0.1),
+    0 4px 12px -2px rgb(15 20 30 / 0.1), 0 24px 56px -20px rgb(15 20 30 / 0.32);
+  --shadow-glow-accent: 0 0 0 1px var(--color-accent-line), 0 0 18px -6px rgb(15 20 30 / 0.2);
 }
 
 @keyframes pulse-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(124 245 160 / 0.55);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-status-ok) 55%, transparent);
   }
   60% {
-    box-shadow: 0 0 0 6px rgb(124 245 160 / 0);
+    box-shadow: 0 0 0 5px color-mix(in oklab, var(--color-status-ok) 0%, transparent);
   }
 }
 

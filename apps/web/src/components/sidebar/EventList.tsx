@@ -1,8 +1,8 @@
 import type { LiveWindow } from '@terra/shared';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ChevronDown, RefreshCw } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useCallback, useEffect, useRef, type KeyboardEvent } from 'react';
 import { ease } from '../../design/motion';
 import { useEarthquakes, useLiveEvents } from '../../data/queries';
 import { useNow, usePrefersReducedMotion } from '../../lib/hooks';
@@ -10,11 +10,8 @@ import { useAppStore, type SortKey } from '../../state/store';
 import { cn } from '../ui/cn';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Skeleton } from '../ui/Skeleton';
-import { Digest } from './Digest';
-import { HazardChips } from './HazardChips';
-import { LayerToggles } from './LayerToggles';
-import { LiveRow } from './LiveRow';
-import { useVisibleEvents } from './useVisibleEvents';
+import { useVisibleEvents } from '../events/useVisibleEvents';
+import { EventRow } from './EventRow';
 
 const WINDOWS = [
   { value: 'day', label: '24h', ariaLabel: 'Past 24 hours' },
@@ -23,28 +20,14 @@ const WINDOWS = [
 ] as const;
 
 const SORTS = [
-  { value: 'significance', label: 'Significant' },
-  { value: 'time', label: 'Newest' },
+  { value: 'significance', label: 'Top', ariaLabel: 'Most significant first' },
+  { value: 'time', label: 'Latest', ariaLabel: 'Newest first' },
 ] as const;
 
-const STAGGER_ROWS = 14;
-const LAYERS_KEY = 'terra-watch:layers-open';
+const STAGGER_ROWS = 12;
 
-function readLayersOpen(): boolean {
-  try {
-    return localStorage.getItem(LAYERS_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
-
-export function LivePanel({
-  className,
-  compact = false,
-}: {
-  className?: string;
-  compact?: boolean;
-}) {
+/** Every visible event in one virtualized list, with the sort and time window above it. */
+export function EventList({ className }: { className?: string }) {
   const mode = useAppStore((s) => s.mode);
   const dense = mode === 'meteorologist';
   const liveWindow = useAppStore((s) => s.liveWindow);
@@ -62,19 +45,9 @@ export function LivePanel({
   const now = useNow();
   const loading = quakes.isPending && live.isPending;
   const failed = quakes.isError && live.isError;
-  const [layersOpen, setLayersOpen] = useState(() => readLayersOpen());
-  const toggleLayers = () =>
-    setLayersOpen((o) => {
-      try {
-        localStorage.setItem(LAYERS_KEY, o ? '0' : '1');
-      } catch {
-        /* not remembered */
-      }
-      return !o;
-    });
 
   const scroller = useRef<HTMLDivElement>(null);
-  const rowHeight = dense ? 36 : 56;
+  const rowHeight = dense ? 36 : 60;
   const virtualizer = useVirtualizer({
     count: events.length,
     getScrollElement: () => scroller.current,
@@ -83,7 +56,6 @@ export function LivePanel({
   });
   useEffect(() => virtualizer.measure(), [rowHeight, virtualizer]);
 
-  // Stagger once per data set (window, sort, or mode change), not on every refetch.
   const datasetKey = `${liveWindow}:${sortBy}:${mode}`;
   const animatedKey = useRef<string | null>(null);
   const stagger = !loading && !reducedMotion && animatedKey.current !== datasetKey;
@@ -125,80 +97,31 @@ export function LivePanel({
   };
 
   return (
-    <section aria-labelledby="live-title" className={cn('flex min-h-0 flex-col', className)}>
-      <header className="flex flex-col gap-3.5 px-4 pt-4 pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2
-            id="live-title"
-            className="flex items-center gap-2 text-md font-semibold tracking-tight text-ink"
-          >
-            <span className="size-2 animate-pulse-dot rounded-full bg-accent" aria-hidden />
-            Live on Earth
-          </h2>
-          <SegmentedControl<LiveWindow>
-            label="Time window"
-            size="sm"
-            value={liveWindow}
-            options={WINDOWS}
-            onChange={setLiveWindow}
-          />
-        </div>
-        {!compact && !dense && (loading ? <DigestSkeleton /> : <Digest events={events} />)}
-        <HazardChips dense={dense} />
-        {dense && (
-          <div className="rounded-lg bg-surface-raised px-3 py-2 shadow-hairline">
-            <button
-              type="button"
-              aria-expanded={layersOpen}
-              onClick={toggleLayers}
-              className="flex w-full items-center justify-between py-1 text-left"
-            >
-              <span className="label">Layers and filters</span>
-              <ChevronDown
-                className={cn(
-                  'duration-base size-3.5 text-ink-3 transition-transform',
-                  !layersOpen && '-rotate-90',
-                )}
-                aria-hidden
-              />
-            </button>
-            <AnimatePresence initial={false}>
-              {layersOpen && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.26, ease: ease.outExpo }}
-                  className="overflow-hidden pt-1 pb-1"
-                >
-                  <LayerToggles />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        )}
-      </header>
-
-      <div className="hairline-t flex items-center justify-between gap-2 px-4 py-2">
-        <p className="text-xs text-ink-3" aria-live="polite">
-          <span className="num font-medium text-ink-2">
-            {events.length.toLocaleString('en-US')}
-          </span>{' '}
-          events
-        </p>
+    <section aria-label="Events" className={cn('flex min-h-0 flex-col', className)}>
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
         <SegmentedControl<SortKey>
-          label="Sort by"
+          label="Sort events"
           size="sm"
           value={sortBy === 'magnitude' ? 'significance' : sortBy}
           options={SORTS}
           onChange={setSortBy}
+        />
+        <p className="sr-only" aria-live="polite">
+          {events.length} events
+        </p>
+        <SegmentedControl<LiveWindow>
+          label="Time window"
+          size="sm"
+          value={liveWindow}
+          options={WINDOWS}
+          onChange={setLiveWindow}
         />
       </div>
 
       <div
         ref={scroller}
         onKeyDown={onKeyDown}
-        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2"
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-2"
         role="list"
         aria-label={`${events.length} events, ${sortBy === 'time' ? 'newest first' : 'most significant first'}`}
       >
@@ -230,15 +153,15 @@ export function LivePanel({
                   role="listitem"
                   className="absolute inset-x-0"
                   style={{ top: item.start, height: item.size }}
-                  initial={animate ? { opacity: 0, y: 6 } : false}
+                  initial={animate ? { opacity: 0, y: 4 } : false}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
-                    duration: 0.38,
+                    duration: 0.32,
                     ease: ease.outExpo,
-                    delay: animate ? 0.03 * item.index : 0,
+                    delay: animate ? 0.025 * item.index : 0,
                   }}
                 >
-                  <LiveRow
+                  <EventRow
                     event={event}
                     dense={dense}
                     selected={event.id === selectedId}
@@ -257,27 +180,17 @@ export function LivePanel({
   );
 }
 
-function DigestSkeleton() {
-  return (
-    <div className="flex flex-col gap-1.5" aria-hidden>
-      <Skeleton className="h-3 w-32" />
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-12 w-full rounded-md" />
-      ))}
-    </div>
-  );
-}
-
 function RowSkeletons({ dense }: { dense: boolean }) {
   return (
     <div aria-hidden className="flex flex-col">
-      {Array.from({ length: 10 }, (_, i) => (
-        <div key={i} className={cn('flex items-center gap-3 px-2.5', dense ? 'h-9' : 'h-14')}>
-          <Skeleton className={dense ? 'h-6 w-11' : 'h-9 w-12 rounded-sm'} />
+      {Array.from({ length: 9 }, (_, i) => (
+        <div key={i} className={cn('flex items-center gap-3 px-2.5', dense ? 'h-9' : 'h-[60px]')}>
+          <Skeleton className={cn('rounded-full', dense ? 'size-5' : 'size-8')} />
           <div className="flex flex-1 flex-col gap-1.5">
             <Skeleton className="h-3 w-3/4" />
             {!dense && <Skeleton className="h-2.5 w-1/2" />}
           </div>
+          <Skeleton className="h-3 w-10" />
         </div>
       ))}
     </div>

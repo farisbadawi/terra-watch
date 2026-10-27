@@ -1,6 +1,5 @@
 import {
-  BillboardCollection,
-  BlendOption,
+  Cartesian2,
   Cartesian3,
   Color,
   EllipsoidalOccluder,
@@ -10,11 +9,12 @@ import {
   GroundPolylinePrimitive,
   Material,
   PolylineMaterialAppearance,
-  type Billboard,
+  SceneTransforms,
   type Scene,
 } from 'cesium';
 import type { CycloneEvent, TrackPoint } from '@terra/shared';
-import { stageSprite } from '../sprites';
+
+const scratch = new Cartesian2();
 
 /** NHC style stage letters: D depression, S storm, H hurricane, M major hurricane. */
 export function stageLetter(p: TrackPoint): string {
@@ -32,34 +32,42 @@ export function stageLetter(p: TrackPoint): string {
 
 /**
  * Cyclone tracks: the observed path as a solid line, the forecast as a dashed
- * line, and forecast positions marked with stage letters like the NHC graphic.
+ * line, and forecast positions as crisp DOM dots (with NHC stage letters in
+ * Meteorologist mode).
  */
 export class TrackLayer {
   private lines: GroundPolylinePrimitive[] = [];
-  private readonly markers: BillboardCollection;
-  private points: Array<{ billboard: Billboard; position: Cartesian3 }> = [];
+  private readonly root: HTMLDivElement;
+  private points: Array<{ el: HTMLElement; position: Cartesian3; last: string }> = [];
   private readonly occluder = new EllipsoidalOccluder(Ellipsoid.WGS84, Cartesian3.ZERO);
   private visible = true;
 
   constructor(
     private readonly scene: Scene,
     private readonly color: string,
+    container: HTMLElement,
   ) {
-    this.markers = scene.primitives.add(
-      new BillboardCollection({ blendOption: BlendOption.TRANSLUCENT }),
-    );
+    this.root = document.createElement('div');
+    this.root.className = 'tw-track-points';
+    this.root.style.setProperty('--c', color);
+    container.prepend(this.root);
   }
 
   setVisible(visible: boolean) {
     this.visible = visible;
-    this.markers.show = visible;
+    this.root.hidden = !visible;
     for (const l of this.lines) l.show = visible;
+  }
+
+  /** Stage letters are forecaster shorthand; Explorer shows plain position dots. */
+  setDetailed(detailed: boolean) {
+    this.root.classList.toggle('is-detailed', detailed);
   }
 
   setCyclones(cyclones: readonly CycloneEvent[]) {
     for (const l of this.lines) this.scene.primitives.remove(l);
     this.lines = [];
-    this.markers.removeAll();
+    this.root.replaceChildren();
     this.points = [];
     const base = Color.fromCssColorString(this.color);
 
@@ -81,16 +89,12 @@ export class TrackLayer {
         );
       }
       for (const p of c.details.forecast) {
-        const position = Cartesian3.fromDegrees(p.lon, p.lat, 0);
-        const billboard = this.markers.add({
-          position,
-          image: stageSprite(this.color, stageLetter(p)),
-          width: 18,
-          height: 18,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          id: { kind: 'event', id: c.id },
-        });
-        this.points.push({ billboard, position });
+        const el = document.createElement('span');
+        el.className = 'tw-stage';
+        el.dataset.letter = stageLetter(p);
+        el.title = `${c.title}: forecast for ${new Date(p.time).toUTCString().slice(0, 22)} UTC`;
+        this.root.appendChild(el);
+        this.points.push({ el, position: Cartesian3.fromDegrees(p.lon, p.lat, 0), last: '' });
       }
     }
   }
@@ -109,14 +113,28 @@ export class TrackLayer {
     this.lines.push(this.scene.primitives.add(line));
   }
 
-  update() {
+  update(dpr: number) {
     if (!this.visible || this.points.length === 0) return;
     this.occluder.cameraPosition = this.scene.camera.positionWC;
-    for (const p of this.points) p.billboard.show = this.occluder.isPointVisible(p.position);
+    for (const p of this.points) {
+      const at = this.occluder.isPointVisible(p.position)
+        ? SceneTransforms.worldToWindowCoordinates(this.scene, p.position, scratch)
+        : undefined;
+      const key = at ? `${Math.round(at.x * dpr) / dpr},${Math.round(at.y * dpr) / dpr}` : 'hidden';
+      if (key === p.last) continue;
+      p.last = key;
+      if (!at) {
+        p.el.style.display = 'none';
+        continue;
+      }
+      p.el.style.display = '';
+      const [x, y] = key.split(',');
+      p.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }
   }
 
   destroy() {
     for (const l of this.lines) this.scene.primitives.remove(l);
-    this.scene.primitives.remove(this.markers);
+    this.root.remove();
   }
 }

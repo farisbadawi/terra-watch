@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { CircleHelp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useAppStore } from '../state/store';
 import { cn } from '../components/ui/cn';
@@ -30,13 +30,13 @@ export function ConceptChip({ concept, focus, children, question, className }: C
         type="button"
         onClick={() => openLearn(def.id, focus)}
         className={cn(
-          'group -mx-1 inline-flex items-center gap-1 rounded-[6px] px-1 text-inherit underline decoration-accent-line decoration-dotted underline-offset-[3px] transition-colors hover:bg-accent-soft hover:decoration-accent',
+          'group -mx-1 inline-flex items-center gap-1 rounded-[6px] px-1 text-inherit underline decoration-line-strong decoration-dotted decoration-[1.5px] underline-offset-[4px] transition-colors hover:bg-hover hover:decoration-ink-3',
           className,
         )}
       >
         {children}
-        <Sparkles
-          className="size-3 text-accent-text opacity-70 transition-opacity group-hover:opacity-100"
+        <CircleHelp
+          className="size-[0.7em] min-h-3 min-w-3 text-ink-3 transition-colors group-hover:text-ink-2"
           aria-hidden
         />
       </button>

@@ -2,84 +2,78 @@ import { AnimatePresence, motion } from 'motion/react';
 import { intro, spring } from '../../design/motion';
 import { usePrefersReducedMotion } from '../../lib/hooks';
 import { useAppStore } from '../../state/store';
-import { AttributionBar } from '../chrome/AttributionBar';
 import { EmergencyBanner } from '../chrome/EmergencyBanner';
-import { GlobeControls } from '../chrome/GlobeControls';
-import { Legend } from '../chrome/Legend';
-import { TopBar } from '../chrome/TopBar';
+import { MapControls } from '../chrome/MapControls';
+import { MapCredits } from '../chrome/MapCredits';
+import { NavigationHint } from '../chrome/NavigationHint';
+import { Toolbar } from '../chrome/Toolbar';
 import { DetailPanelContent } from '../events/DetailPanelContent';
-import { LivePanel } from '../events/LivePanel';
 import { LAYOUT } from '../globe/useGlobeInsets';
+import { Sidebar } from '../sidebar/Sidebar';
 
 export function DesktopChrome() {
   const detailOpen = useAppStore((s) => s.selectedId != null);
   const reduced = usePrefersReducedMotion();
   const delay = (i: number) => (reduced ? 0 : intro.chromeDelay + i * intro.chromeStagger);
+  const right = detailOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : LAYOUT.gutter;
 
   return (
     <>
-      <TopBar />
+      <motion.aside
+        aria-label="Hazards and events"
+        initial={{ opacity: 0, x: -14 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ ...spring.panel, delay: delay(0) }}
+        className="glass absolute top-gutter bottom-gutter left-gutter z-10 overflow-hidden rounded-2xl"
+        style={{ width: LAYOUT.listWidth }}
+      >
+        <Sidebar />
+      </motion.aside>
+
+      <div className="pointer-events-none absolute top-gutter right-gutter z-20">
+        <Toolbar />
+      </div>
 
       <div
-        className="pointer-events-none absolute top-[72px] z-20 flex justify-center"
-        style={{
-          left: LAYOUT.listWidth + LAYOUT.gutter * 2,
-          right: detailOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : LAYOUT.gutter,
-        }}
+        className="pointer-events-none absolute top-gutter z-20 flex justify-center"
+        style={{ left: LAYOUT.listWidth + LAYOUT.gutter * 2, right: 360 }}
       >
         <EmergencyBanner />
       </div>
-
-      <motion.aside
-        aria-label="Live events"
-        initial={{ opacity: 0, x: -16 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ ...spring.panel, delay: delay(1) }}
-        className="glass absolute top-[72px] bottom-[60px] left-gutter z-10 flex flex-col overflow-hidden rounded-xl"
-        style={{ width: LAYOUT.listWidth }}
-      >
-        <LivePanel className="flex-1" />
-      </motion.aside>
 
       <AnimatePresence>
         {detailOpen && (
           <motion.aside
             key="detail"
             aria-label="Event details"
-            initial={{ opacity: 0, x: 28, scale: 0.985 }}
+            initial={{ opacity: 0, x: 24, scale: 0.99 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 20, scale: 0.99, transition: { duration: 0.18 } }}
+            exit={{ opacity: 0, x: 16, scale: 0.995, transition: { duration: 0.16 } }}
             transition={spring.panel}
-            className="glass absolute top-[72px] right-gutter bottom-gutter z-10 flex flex-col overflow-hidden rounded-xl"
-            style={{ width: LAYOUT.detailWidth }}
+            className="glass absolute right-gutter bottom-gutter z-10 flex flex-col overflow-hidden rounded-2xl"
+            style={{ width: LAYOUT.detailWidth, top: LAYOUT.topbar + LAYOUT.gutter }}
           >
             <DetailPanelContent />
           </motion.aside>
         )}
       </AnimatePresence>
 
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ ...spring.panel, delay: delay(2) }}
-        className="absolute bottom-gutter left-gutter z-10"
+      <div
+        className="pointer-events-none absolute bottom-6 z-10 flex justify-center"
+        style={{ left: LAYOUT.listWidth + LAYOUT.gutter * 2, right: right + 64 }}
       >
-        <AttributionBar />
-      </motion.div>
+        <NavigationHint />
+      </div>
 
       <motion.div
         initial={{ opacity: 0, y: 8 }}
-        animate={{
-          opacity: 1,
-          y: 0,
-          right: detailOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : LAYOUT.gutter,
-        }}
-        transition={{ ...spring.panel, delay: delay(3) }}
-        className="absolute bottom-gutter z-10 flex items-end gap-3"
-        style={{ right: LAYOUT.gutter }}
+        animate={{ opacity: 1, y: 0, right }}
+        transition={{ ...spring.panel, delay: delay(2) }}
+        className="absolute bottom-gutter z-10 flex flex-col items-end gap-2"
+        style={{ right }}
       >
-        <Legend forceCollapsed={detailOpen} />
-        <GlobeControls />
+        <MapControls />
+        <MapCredits />
       </motion.div>
     </>
   );

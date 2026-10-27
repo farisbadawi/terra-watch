@@ -24,7 +24,7 @@ export function hazardLabel(def: LearnModuleDef): {
   glyph: (typeof HAZARDS)['earthquake']['glyph'];
 } {
   if (def.hazard === 'general')
-    return { label: 'Weather basics', color: 'var(--color-accent)', glyph: 'dot' };
+    return { label: 'Weather basics', color: 'var(--color-accent)', glyph: 'other' };
   const h = HAZARDS[def.hazard];
   return { label: h.plural, color: `var(${h.colorToken})`, glyph: h.glyph };
 }

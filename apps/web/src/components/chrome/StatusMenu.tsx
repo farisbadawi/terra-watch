@@ -45,7 +45,7 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
           <span
             className={cn(
               'size-2 rounded-full',
-              worst === 'ok' && 'animate-pulse-dot bg-accent',
+              worst === 'ok' && 'animate-pulse-dot bg-status-ok',
               worst === 'degraded' && 'bg-status-warn',
               worst === 'down' && 'bg-status-critical',
             )}

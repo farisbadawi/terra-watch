@@ -1,8 +1,13 @@
 /**
  * Marker textures, drawn once on canvas and cached as data URLs (Cesium dedupes
  * billboard images by URL, so every marker of a kind shares one atlas slot).
- * Drawn at 2x so they stay crisp on high density displays.
+ * Drawn at 4x so they stay crisp on high density displays.
+ *
+ * The visual language matches the interface: a hazard is a colored badge with
+ * its pictogram, minor events are small dots, and labels are dark pills.
  */
+import type { PictogramId } from '@terra/shared';
+import { PICTOGRAMS } from '../design/pictograms';
 
 const cache = new Map<string, string>();
 
@@ -23,7 +28,8 @@ function sprite(
   return url;
 }
 
-const LABEL_FONT = "600 24px 'Inter Variable'";
+const FONT_FAMILY = "'Inter Variable', ui-sans-serif, system-ui, sans-serif";
+const LABEL_FONT = `600 24px ${FONT_FAMILY}`;
 
 /** Sprites with text are only cached once the web font is ready, so none keep a fallback face. */
 const fontReady = () =>
@@ -36,21 +42,95 @@ function rgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-/** Bright core: white hot center fading through the hazard color. */
-export const coreSprite = (color: string) =>
-  sprite(`core:${color}`, 64, (ctx, s) => {
+const INK = '#0b0d12';
+const paths = new Map<string, Path2D>();
+const path2d = (d: string) => {
+  let p = paths.get(d);
+  if (!p) {
+    p = new Path2D(d);
+    paths.set(d, p);
+  }
+  return p;
+};
+
+/** Draws a pictogram (256 unit grid) centered at (cx, cy) with the given size. */
+function drawPictogram(
+  ctx: CanvasRenderingContext2D,
+  id: PictogramId,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(size / 256, size / 256);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const part of PICTOGRAMS[id]) {
+    if (part.stroke) {
+      ctx.lineWidth = part.stroke;
+      ctx.stroke(path2d(part.d));
+    } else {
+      ctx.fill(path2d(part.d));
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * The hazard badge: a colored disc with a white rim, a soft drop shadow, and
+ * the pictogram in dark ink. Drawn into 128 px with room for the shadow; the
+ * disc fills the middle 96 px, so a billboard of size S shows a disc of 0.75 S.
+ */
+export const BADGE_FILL = 0.75;
+export const badgeSprite = (glyph: PictogramId, color: string) =>
+  sprite(`badge:${glyph}:${color}`, 128, (ctx, s) => {
     const c = s / 2;
-    const g = ctx.createRadialGradient(c, c, 0, c, c, c);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.28, rgba(color, 1));
-    g.addColorStop(0.62, rgba(color, 0.95));
-    g.addColorStop(0.8, rgba(color, 0.35));
-    g.addColorStop(1, rgba(color, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, s, s);
+    const r = (s * BADGE_FILL) / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(c, c, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    const body = ctx.createLinearGradient(0, c - r, 0, c + r);
+    body.addColorStop(0, color);
+    body.addColorStop(1, rgba(color, 1));
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(c, c, r - 5, 0, Math.PI * 2);
+    ctx.fill();
+    // A faint top light, so the disc reads as a physical button rather than a flat dot.
+    const sheen = ctx.createLinearGradient(0, c - r, 0, c);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.28)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fill();
+    drawPictogram(ctx, glyph, c, c, r * 1.12, INK);
   });
 
-/** Soft bloom halo with a gaussian like falloff. */
+/** Minor events: a small solid dot with a dark rim, so it holds up on bright imagery. */
+export const dotSprite = (color: string) =>
+  sprite(`dot:${color}`, 48, (ctx, s) => {
+    const c = s / 2;
+    const r = s * 0.36;
+    ctx.fillStyle = 'rgba(5, 6, 9, 0.7)';
+    ctx.beginPath();
+    ctx.arc(c, c, r + 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(c, c, r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+/** Soft bloom behind extreme events. */
 export const haloSprite = (color: string) =>
   sprite(`halo:${color}`, 128, (ctx, s) => {
     const c = s / 2;
@@ -64,36 +144,29 @@ export const haloSprite = (color: string) =>
     ctx.fillRect(0, 0, s, s);
   });
 
-/** Thin glowing ring, used for live pulses and severe ripples. */
+/** Thin ring for the live pulse. */
 export const ringSprite = (color: string, weight = 1) =>
   sprite(`ring:${color}:${weight}`, 128, (ctx, s) => {
     const c = s / 2;
-    const r = c - 8;
-    ctx.shadowColor = rgba(color, 0.9);
-    ctx.shadowBlur = 6;
     ctx.strokeStyle = rgba(color, 0.95);
-    ctx.lineWidth = 2.4 * weight;
+    ctx.lineWidth = 3 * weight;
     ctx.beginPath();
-    ctx.arc(c, c, r, 0, Math.PI * 2);
+    ctx.arc(c, c, c - 6, 0, Math.PI * 2);
     ctx.stroke();
   });
 
-/** Selection reticle: two concentric rings in the accent color. */
+/** Selection: a crisp white ring with a dark outline, readable on any imagery. */
 export const selectionSprite = (color: string) =>
   sprite(`selection:${color}`, 128, (ctx, s) => {
     const c = s / 2;
-    ctx.shadowColor = rgba(color, 0.8);
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = rgba(color, 1);
-    ctx.lineWidth = 3;
+    const r = c - 10;
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 9;
     ctx.beginPath();
-    ctx.arc(c, c, c - 10, 0, Math.PI * 2);
+    ctx.arc(c, c, r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = rgba(color, 0.4);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(c, c, c - 24, 0, Math.PI * 2);
+    ctx.strokeStyle = rgba(color, 1);
+    ctx.lineWidth = 4.5;
     ctx.stroke();
   });
 
@@ -104,45 +177,73 @@ export function clusterLabel(count: number): string {
   return `${(count / 1000).toFixed(count < 10_000 ? 1 : 0)}k`;
 }
 
-/** Cluster: a translucent glass disc with a glowing rim and the count baked in. */
+/** Cluster: a disc in the hazard's color with a white rim and the count in dark ink. */
 export const clusterSprite = (color: string, label: string) =>
   sprite(
     `cluster:${color}:${label}`,
-    112,
+    128,
     (ctx, s) => {
       const c = s / 2;
-      const r = c * 0.5;
-
-      const glow = ctx.createRadialGradient(c, c, r * 0.6, c, c, c);
-      glow.addColorStop(0, rgba(color, 0.32));
-      glow.addColorStop(1, rgba(color, 0));
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, s, s);
-
-      const body = ctx.createRadialGradient(c, c - r * 0.35, 0, c, c, r);
-      body.addColorStop(0, 'rgba(14, 18, 30, 0.72)');
-      body.addColorStop(1, 'rgba(8, 11, 20, 0.86)');
-      ctx.fillStyle = body;
+      const r = (s * BADGE_FILL) / 2;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(c, c, r, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.shadowColor = rgba(color, 0.9);
-      ctx.shadowBlur = 8;
-      ctx.strokeStyle = rgba(color, 0.95);
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      ctx.fillStyle = '#f4f6fb';
-      const fontSize = label.length >= 4 ? 21 : label.length === 3 ? 24 : 27;
-      ctx.font = `600 ${fontSize}px 'Inter Variable', ui-sans-serif, system-ui, sans-serif`;
+      ctx.restore();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(c, c, r - 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = INK;
+      const fontSize = label.length >= 4 ? 28 : label.length === 3 ? 32 : 38;
+      ctx.font = `700 ${fontSize}px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, c, c + 1.5);
+      ctx.fillText(label, c, c + 2);
     },
     fontReady(),
   );
+
+/** A map label: white text on a dark pill. Returns the texture and its size in CSS px. */
+export function labelSprite(text: string): { url: string; width: number; height: number } {
+  const scale = 2;
+  const fontPx = 12 * scale;
+  const padX = 7 * scale;
+  const h = 20 * scale;
+  const key = `label:${text}`;
+  const measure = document.createElement('canvas').getContext('2d');
+  if (measure) measure.font = `600 ${fontPx}px ${FONT_FAMILY}`;
+  const w = Math.ceil((measure?.measureText(text).width ?? text.length * 7 * scale) + padX * 2);
+  const url = (() => {
+    const hit = cache.get(key);
+    if (hit) return hit;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'rgba(12, 13, 17, 0.86)';
+      ctx.beginPath();
+      ctx.roundRect(0, 0, w, h, h / 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#f5f6f8';
+      ctx.font = `600 ${fontPx}px ${FONT_FAMILY}`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, padX, h / 2 + 1);
+    }
+    const data = canvas.toDataURL('image/png');
+    if (fontReady()) cache.set(key, data);
+    return data;
+  })();
+  return { url, width: w / scale, height: h / scale };
+}
 
 /** Reads a design token at runtime so the globe and the UI share one palette. */
 export function token(name: string, fallback: string): string {
@@ -150,133 +251,25 @@ export function token(name: string, fallback: string): string {
   return value || fallback;
 }
 
-export type Glyph =
-  | 'ring'
-  | 'diamond'
-  | 'triangle'
-  | 'funnel'
-  | 'spiral'
-  | 'bolt'
-  | 'drop'
-  | 'wave'
-  | 'square'
-  | 'dot';
-
-/** Glyph outlines on a 64 px canvas, centered. */
-function glyphPath(ctx: CanvasRenderingContext2D, glyph: Glyph, s: number) {
-  const c = s / 2;
-  const r = s * 0.3;
-  ctx.beginPath();
-  switch (glyph) {
-    case 'diamond':
-      ctx.moveTo(c, c - r * 1.15);
-      ctx.lineTo(c + r, c);
-      ctx.lineTo(c, c + r * 1.15);
-      ctx.lineTo(c - r, c);
-      break;
-    case 'triangle':
-      ctx.moveTo(c, c - r * 1.1);
-      ctx.lineTo(c + r * 1.1, c + r * 0.8);
-      ctx.lineTo(c - r * 1.1, c + r * 0.8);
-      break;
-    case 'funnel':
-      ctx.moveTo(c - r * 1.15, c - r * 0.9);
-      ctx.lineTo(c + r * 1.15, c - r * 0.9);
-      ctx.lineTo(c + r * 0.35, c + r * 0.2);
-      ctx.lineTo(c, c + r * 1.15);
-      ctx.lineTo(c - r * 0.35, c + r * 0.2);
-      break;
-    case 'drop':
-      ctx.moveTo(c, c - r * 1.2);
-      ctx.bezierCurveTo(c + r * 1.2, c, c + r * 0.9, c + r * 1.05, c, c + r * 1.05);
-      ctx.bezierCurveTo(c - r * 0.9, c + r * 1.05, c - r * 1.2, c, c, c - r * 1.2);
-      break;
-    case 'square':
-      ctx.roundRect(c - r * 0.85, c - r * 0.85, r * 1.7, r * 1.7, r * 0.3);
-      break;
-    case 'bolt':
-      ctx.moveTo(c + r * 0.25, c - r * 1.15);
-      ctx.lineTo(c - r * 0.75, c + r * 0.15);
-      ctx.lineTo(c - r * 0.05, c + r * 0.15);
-      ctx.lineTo(c - r * 0.3, c + r * 1.15);
-      ctx.lineTo(c + r * 0.8, c - r * 0.25);
-      ctx.lineTo(c + r * 0.05, c - r * 0.25);
-      break;
-    default:
-      ctx.arc(c, c, r, 0, Math.PI * 2);
-  }
-  ctx.closePath();
-}
-
-/**
- * Bright glyph core for a hazard marker: a white hot center fading into the
- * hazard color, cut to the hazard's shape so identity never relies on color.
- * Cyclones get spiral arms (the sprite is rotated per frame by the layer).
- */
-export const glyphSprite = (glyph: Glyph, color: string) =>
-  glyph === 'ring' || glyph === 'dot'
-    ? coreSprite(color)
-    : sprite(`glyph:${glyph}:${color}`, 64, (ctx, s) => {
-        const c = s / 2;
-        if (glyph === 'spiral') {
-          ctx.lineCap = 'round';
-          for (let arm = 0; arm < 2; arm++) {
-            ctx.beginPath();
-            for (let t = 0; t <= 1; t += 0.04) {
-              const a = arm * Math.PI + t * Math.PI * 1.25;
-              const rad = 5 + t * s * 0.32;
-              const x = c + Math.cos(a) * rad;
-              const y = c + Math.sin(a) * rad;
-              if (t === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            }
-            ctx.strokeStyle = rgba(color, 0.95);
-            ctx.lineWidth = 6;
-            ctx.stroke();
-          }
-          const g = ctx.createRadialGradient(c, c, 0, c, c, 9);
-          g.addColorStop(0, 'rgba(255,255,255,1)');
-          g.addColorStop(1, rgba(color, 0.9));
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(c, c, 7, 0, Math.PI * 2);
-          ctx.fill();
-          return;
-        }
-        const g = ctx.createRadialGradient(c, c * 0.92, 0, c, c, s * 0.42);
-        g.addColorStop(0, 'rgba(255,255,255,1)');
-        g.addColorStop(0.32, rgba(color, 1));
-        g.addColorStop(1, rgba(color, 0.95));
-        ctx.shadowColor = rgba(color, 0.9);
-        ctx.shadowBlur = 6;
-        ctx.fillStyle = g;
-        glyphPath(ctx, glyph, s);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-      });
-
-/** Forecast position marker: a small disc with the NHC stage letter (D, S, H, M). */
+/** Forecast position marker: a small dark disc with the NHC stage letter (D, S, H, M). */
 export const stageSprite = (color: string, letter: string) =>
   sprite(
     `stage:${color}:${letter}`,
-    48,
+    64,
     (ctx, s) => {
       const c = s / 2;
-      ctx.fillStyle = 'rgba(8, 11, 20, 0.85)';
+      ctx.fillStyle = 'rgba(12, 13, 17, 0.9)';
       ctx.beginPath();
-      ctx.arc(c, c, c - 4, 0, Math.PI * 2);
+      ctx.arc(c, c, c - 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(color, 0.95);
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5;
       ctx.stroke();
-      ctx.fillStyle = '#f4f6fb';
-      ctx.font = `700 22px 'Inter Variable', ui-sans-serif, system-ui, sans-serif`;
+      ctx.fillStyle = '#f5f6f8';
+      ctx.font = `700 26px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(letter, c, c + 1.5);
+      ctx.fillText(letter, c, c + 2);
     },
     fontReady(),
   );

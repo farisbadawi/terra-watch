@@ -5,10 +5,10 @@ import { useAppStore } from '../../state/store';
 
 /** Space covered by floating panels, in CSS px, so camera flights frame events in the open area. */
 export const LAYOUT = {
-  gutter: 16,
+  gutter: 12,
   topbar: 56,
   listWidth: 360,
-  detailWidth: 400,
+  detailWidth: 392,
   mobileSheetPeek: 0.42,
 } as const;
 
@@ -21,9 +21,9 @@ export function useGlobeInsets(): Insets {
       return { top: LAYOUT.topbar, right: 0, bottom: sheet, left: 0 };
     }
     return {
-      top: LAYOUT.topbar + LAYOUT.gutter,
-      right: detailOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : 0,
-      bottom: 40,
+      top: LAYOUT.gutter,
+      right: detailOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : 64,
+      bottom: LAYOUT.gutter,
       left: LAYOUT.listWidth + LAYOUT.gutter * 2,
     };
   }, [desktop, detailOpen]);

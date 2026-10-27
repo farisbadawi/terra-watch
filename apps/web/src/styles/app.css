@@ -39,7 +39,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
     border-radius: var(--radius-xs);
   }
@@ -60,18 +60,18 @@
 }
 
 @layer components {
-  /* Frosted glass panel: restrained blur, hairline border, layered soft shadow. */
+  /* Panels over the globe: mostly opaque graphite, so text never fights the imagery. */
   .glass {
     background: var(--color-surface);
-    -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(150%);
-    backdrop-filter: blur(var(--blur-glass)) saturate(150%);
+    -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(170%);
+    backdrop-filter: blur(var(--blur-glass)) saturate(170%);
     box-shadow: var(--shadow-panel);
   }
 
   .glass-strong {
     background: var(--color-surface-strong);
-    -webkit-backdrop-filter: blur(var(--blur-glass-strong)) saturate(160%);
-    backdrop-filter: blur(var(--blur-glass-strong)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--blur-glass-strong)) saturate(180%);
+    backdrop-filter: blur(var(--blur-glass-strong)) saturate(180%);
     box-shadow: var(--shadow-popover);
   }
 
@@ -81,13 +81,21 @@
     font-feature-settings: 'cv11', 'ss03', 'tnum';
   }
 
+  /* Field and section labels: sentence case, quiet, never shouting. */
   .label {
-    font-size: var(--text-2xs);
-    line-height: var(--text-2xs--line-height);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
     font-weight: 500;
     color: var(--color-ink-3);
+  }
+
+  /* Section titles inside panels. */
+  .eyebrow {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    color: var(--color-ink);
   }
 
   .skeleton {
@@ -198,4 +206,236 @@
 /* Light theme studio sky behind the transparent globe canvas. */
 .space-backdrop {
   background: radial-gradient(120% 90% at 50% 40%, #f7f9fc 0%, #e6ecf4 55%, #d6deea 100%);
+}
+
+/*
+ * Globe overlay: hazard markers, clusters, and labels as vector DOM, so they
+ * stay razor sharp at any pixel density. The engine writes one transform per
+ * element per frame, snapped to device pixels; everything else is CSS.
+ */
+.tw-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.tw-points {
+  position: absolute;
+  inset: 0;
+}
+
+.tw-m {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: var(--o, 1);
+  will-change: transform;
+}
+
+.tw-m.is-hover,
+.tw-m.is-selected {
+  z-index: 3;
+  opacity: 1;
+}
+
+.tw-m.is-selected {
+  z-index: 4;
+}
+
+.tw-body {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--d);
+  height: var(--d);
+  transform: translate(-50%, -50%);
+  transition: transform 180ms var(--ease-out-quart);
+}
+
+.tw-m.is-hover .tw-body,
+.tw-m.is-selected .tw-body {
+  transform: translate(-50%, -50%) scale(1.16);
+}
+
+.tw-disc {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--c);
+}
+
+.tw-badge .tw-disc {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 55%);
+  box-shadow:
+    0 0 0 1.75px #fff,
+    0 1px 2px rgb(0 0 0 / 0.45),
+    0 4px 12px -3px rgb(0 0 0 / 0.55);
+}
+
+.tw-badge svg {
+  display: block;
+  width: 62%;
+  height: 62%;
+}
+
+.tw-dot .tw-disc {
+  box-shadow:
+    0 0 0 1.25px rgb(6 7 10 / 0.78),
+    0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+/* Clusters are secondary: dark glass with the hazard's color as a rim, so solid badges stand out. */
+.tw-cluster .tw-disc {
+  background: rgb(14 15 19 / 0.82);
+  color: #f5f6f8;
+  font: 600 calc(var(--d) * 0.4) / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  box-shadow:
+    inset 0 0 0 2px var(--c),
+    0 0 0 1px rgb(0 0 0 / 0.35),
+    0 3px 10px -3px rgb(0 0 0 / 0.6);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.tw-m.is-selected .tw-disc {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 6px rgb(255 255 255 / 0.28),
+    0 4px 14px -2px rgb(0 0 0 / 0.6);
+}
+
+.tw-label {
+  position: absolute;
+  top: 0;
+  left: calc(var(--d) / 2 + 6px);
+  display: flex;
+  height: 20px;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 9999px;
+  background: rgb(12 13 17 / 0.86);
+  color: #f5f6f8;
+  font: 600 12px / 1 var(--font-sans);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    0 2px 8px -2px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: left 180ms var(--ease-out-quart);
+}
+
+.tw-m.is-hover .tw-label,
+.tw-m.is-selected .tw-label {
+  left: calc(var(--d) * 0.58 + 6px);
+}
+
+/* Live: one ring expanding from the disc. */
+.tw-m.is-live .tw-body::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--c);
+  content: '';
+  pointer-events: none;
+  animation: tw-pulse 2.4s var(--ease-out-quart) infinite;
+}
+
+/* Extreme: a soft, slow glow. */
+.tw-m.is-severe .tw-body::before {
+  position: absolute;
+  inset: -65%;
+  border-radius: 9999px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--c) 50%, transparent),
+    transparent
+  );
+  content: '';
+  pointer-events: none;
+  animation: tw-breathe 3.6s ease-in-out infinite;
+}
+
+/* Cyclones turn the way they really do in each hemisphere. */
+.tw-m.spin-ccw svg {
+  animation: tw-spin 5s linear infinite reverse;
+}
+
+.tw-m.spin-cw svg {
+  animation: tw-spin 5s linear infinite;
+}
+
+@keyframes tw-pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes tw-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes tw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Cyclone forecast positions: small dots on the dashed track, stage letters for forecasters. */
+.tw-track-points {
+  position: absolute;
+  inset: 0;
+}
+
+.tw-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 9999px;
+  background: #f5f6f8;
+  box-shadow:
+    0 0 0 1.5px var(--c),
+    0 1px 3px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.tw-track-points.is-detailed .tw-stage {
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  background: rgb(12 13 17 / 0.9);
+  box-shadow:
+    inset 0 0 0 1.5px var(--c),
+    0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+.tw-track-points.is-detailed .tw-stage::after {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #f5f6f8;
+  content: attr(data-letter);
+  font: 700 9px / 1 var(--font-sans);
 }

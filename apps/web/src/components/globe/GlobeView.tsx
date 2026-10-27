@@ -59,6 +59,7 @@ export function GlobeView() {
         onSelect: (id) => select(id, { fly: true }),
         onHover: setHover,
         onViewChange: setView,
+        onInteract: () => useAppStore.getState().setGlobeTouched(),
         onOutlook: (pick) => {
           const def = moduleForConcept(pick.category === 'cig' ? 'cig' : 'spc-risk');
           if (def) openLearn(def.id, pick.label);
@@ -101,6 +102,18 @@ export function GlobeView() {
   useEffect(() => engineRef.current?.setHighlighted(highlightedId), [highlightedId]);
   useEffect(() => engineRef.current?.setInsets(insets), [insets]);
 
+  // A shared link (?event=) flies once, after the intro, as soon as its event has loaded.
+  const introDone = useAppStore((s) => s.introDone);
+  const deepLink = useRef(new URLSearchParams(location.search).get('event'));
+  useEffect(() => {
+    const id = deepLink.current;
+    if (!id || !introDone) return;
+    const event = events.find((e) => e.id === id);
+    if (!event) return;
+    deepLink.current = null;
+    engineRef.current?.flyToEvent(event);
+  }, [events, introDone]);
+
   // Fly only for user initiated selections (list clicks, globe clicks, keyboard).
   useEffect(() => {
     if (!flyNonce) return;
@@ -123,7 +136,7 @@ export function GlobeView() {
         className="absolute inset-0 outline-none"
         role="application"
         aria-roledescription="interactive globe"
-        aria-label={`Globe showing ${visibleCount} events. Use arrow keys to rotate, plus and minus to zoom. The event list has the same data.`}
+        aria-label={`Globe showing ${visibleCount} events. Use arrow keys to rotate, Shift and arrows to tilt, plus and minus to zoom, N to face north. The event list has the same data.`}
         tabIndex={0}
         onKeyDown={(e) => {
           const engine = engineRef.current;
@@ -137,7 +150,7 @@ export function GlobeView() {
           const axis = nudges[e.key];
           if (axis) {
             e.preventDefault();
-            engine.nudge(axis);
+            engine.nudge(axis, e.shiftKey);
           }
         }}
       />

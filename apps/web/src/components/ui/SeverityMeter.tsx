@@ -1,7 +1,10 @@
 import { SEVERITY_LABELS, type Severity } from '@terra/shared';
 import { cn } from './cn';
 
-/** Five step meter. The filled count and the label carry the level, color only reinforces it. */
+/**
+ * Severity as a five step scale with its word. The filled steps and the word
+ * carry the level; color only reinforces it.
+ */
 export function SeverityMeter({
   severity,
   showLabel = true,
@@ -12,12 +15,18 @@ export function SeverityMeter({
   className?: string;
 }) {
   return (
-    <span className={cn('inline-flex items-center gap-2', className)}>
-      <span className="flex items-center gap-[3px]" aria-hidden>
+    <span className={cn('flex flex-col gap-2', className)}>
+      {showLabel && (
+        <span className="flex items-baseline justify-between">
+          <span className="text-sm font-semibold text-ink">{SEVERITY_LABELS[severity]}</span>
+          <span className="num text-xs text-ink-3">Severity {severity + 1} of 5</span>
+        </span>
+      )}
+      <span className="grid grid-cols-5 gap-1" aria-hidden>
         {[0, 1, 2, 3, 4].map((step) => (
           <span
             key={step}
-            className="duration-base h-2.5 w-1.5 rounded-[2px] transition-colors"
+            className="duration-base h-1.5 rounded-full transition-colors"
             style={{
               background:
                 step <= severity ? `var(--color-severity-${severity})` : 'var(--color-active)',
@@ -25,11 +34,8 @@ export function SeverityMeter({
           />
         ))}
       </span>
-      {showLabel && (
-        <span className="text-xs font-medium text-ink-2">{SEVERITY_LABELS[severity]}</span>
-      )}
       <span className="sr-only">
-        Severity {severity} of 4, {SEVERITY_LABELS[severity]}
+        Severity {severity + 1} of 5, {SEVERITY_LABELS[severity]}
       </span>
     </span>
   );

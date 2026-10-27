@@ -1,0 +1,17 @@
+import { useCredits } from '../../lib/credits';
+
+/** Map style attribution, in the corner like every map: small, legible, out of the way. */
+export function MapCredits({ className = '' }: { className?: string }) {
+  const credits = useCredits();
+  return (
+    <p
+      className={`rounded-md bg-[color-mix(in_oklab,var(--color-space)_55%,transparent)] px-2 py-1 text-[11px] leading-none text-ink-3 backdrop-blur-md ${className}`}
+    >
+      {credits.length > 0 && <span>Data {credits.join(', ')}</span>}
+      <span className="mx-1.5 opacity-50" aria-hidden>
+        ·
+      </span>
+      <span>Imagery NASA, EOX</span>
+    </p>
+  );
+}

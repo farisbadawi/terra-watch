@@ -43,7 +43,10 @@ export async function mockApi(
         status: 502,
         json: { error: 'Upstream is temporarily unavailable.' },
       });
-    if (path === '/api/geocode') return route.fulfill({ json: geocode });
+    if (path === '/api/geocode') {
+      const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+      return route.fulfill({ json: /^tok/i.test(q) ? geocode : { query: q, places: [] } });
+    }
     if (path.startsWith('/api/events/') && path !== '/api/events/live') {
       const id = decodeURIComponent(path.split('/').pop() ?? '');
       return id === detail.event.id

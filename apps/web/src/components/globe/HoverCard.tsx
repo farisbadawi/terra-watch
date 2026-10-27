@@ -3,8 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ease } from '../../design/motion';
 import type { HoverInfo } from '../../globe/GlobeEngine';
 import { relativeTime } from '../../lib/format';
-import { chipFor, subtitleFor } from '../../lib/hazardFormat';
-import { HazardGlyph } from '../ui/HazardGlyph';
+import { glyphFor, rowMetric, subtitleFor } from '../../lib/hazardFormat';
+import { HazardBadge } from '../ui/HazardGlyph';
 
 const CLUSTER_NOUN: Record<string, string> = {
   earthquakes: 'minor earthquakes',
@@ -75,21 +75,19 @@ export function HoverCard({
     }
     if (!event) return null;
     const meta = HAZARDS[event.hazardType];
+    const metric = rowMetric(event);
     return (
-      <div className="flex items-start gap-2.5">
-        <span
-          className="num mt-0.5 flex items-center gap-1 text-md font-semibold"
-          style={{ color: `var(${meta.colorToken})` }}
-        >
-          <HazardGlyph glyph={meta.glyph} color={`var(${meta.colorToken})`} className="size-3.5" />
-          {chipFor(event).text}
-        </span>
-        <span className="min-w-0">
+      <div className="flex items-center gap-3">
+        <HazardBadge meta={meta} glyph={glyphFor(event)} size="md" />
+        <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-ink">{event.title}</span>
           <span className="block truncate text-xs text-ink-3 tabular-nums">
             {subtitleFor(event)}
           </span>
         </span>
+        {metric.value && (
+          <span className="num shrink-0 pl-1 text-sm font-semibold text-ink">{metric.value}</span>
+        )}
       </div>
     );
   })();
@@ -104,7 +102,7 @@ export function HoverCard({
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.08 } }}
           transition={{ duration: 0.16, ease: ease.outExpo }}
-          className="glass-strong pointer-events-none absolute z-30 max-w-72 rounded-md px-3 py-2"
+          className="glass-strong pointer-events-none absolute z-30 w-max max-w-80 rounded-lg px-3 py-2.5"
           style={{
             left: hover.x,
             top: hover.y,

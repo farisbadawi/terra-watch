@@ -36,6 +36,29 @@ export const HAZARD_GROUPS = [
 
 export type HazardGroup = (typeof HAZARD_GROUPS)[number] | 'other';
 
+/** Pictograms drawn for hazards (and for storm report types). The shapes live in the web app. */
+export const PICTOGRAM_IDS = [
+  'quake',
+  'fire',
+  'volcano',
+  'tornado',
+  'storm',
+  'hail',
+  'wind',
+  'cyclone',
+  'flood',
+  'tsunami',
+  'landslide',
+  'drought',
+  'dust',
+  'ice',
+  'snow',
+  'heat',
+  'other',
+] as const;
+
+export type PictogramId = (typeof PICTOGRAM_IDS)[number];
+
 export interface HazardMeta {
   type: HazardType;
   label: string;
@@ -43,18 +66,8 @@ export interface HazardMeta {
   group: HazardGroup;
   /** Name of the CSS custom property that holds the signature color, e.g. `--color-hazard-earthquake`. */
   colorToken: string;
-  /** Glyph id, so identity never relies on color alone. */
-  glyph:
-    | 'ring'
-    | 'diamond'
-    | 'triangle'
-    | 'funnel'
-    | 'spiral'
-    | 'bolt'
-    | 'drop'
-    | 'wave'
-    | 'square'
-    | 'dot';
+  /** Pictogram id, so identity never relies on color alone. */
+  glyph: PictogramId;
 }
 
 const meta = (
@@ -67,17 +80,17 @@ const meta = (
 ): HazardMeta => ({ type, label, plural, group, colorToken: `--color-hazard-${color}`, glyph });
 
 export const HAZARDS: Record<HazardType, HazardMeta> = {
-  earthquake: meta('earthquake', 'Earthquake', 'Earthquakes', 'earthquakes', 'earthquake', 'ring'),
-  wildfire: meta('wildfire', 'Wildfire', 'Wildfires', 'fires', 'wildfire', 'diamond'),
-  volcano: meta('volcano', 'Volcano', 'Volcanoes', 'volcanoes', 'volcano', 'triangle'),
-  tornado: meta('tornado', 'Tornado', 'Tornadoes', 'tornadoes', 'tornado', 'funnel'),
+  earthquake: meta('earthquake', 'Earthquake', 'Earthquakes', 'earthquakes', 'earthquake', 'quake'),
+  wildfire: meta('wildfire', 'Wildfire', 'Wildfires', 'fires', 'wildfire', 'fire'),
+  volcano: meta('volcano', 'Volcano', 'Volcanoes', 'volcanoes', 'volcano', 'volcano'),
+  tornado: meta('tornado', 'Tornado', 'Tornadoes', 'tornadoes', 'tornado', 'tornado'),
   'severe-storm': meta(
     'severe-storm',
     'Severe storm',
     'Severe storms',
     'tornadoes',
     'tornado',
-    'bolt',
+    'storm',
   ),
   'tropical-cyclone': meta(
     'tropical-cyclone',
@@ -85,29 +98,29 @@ export const HAZARDS: Record<HazardType, HazardMeta> = {
     'Tropical cyclones',
     'storms',
     'cyclone',
-    'spiral',
+    'cyclone',
   ),
-  flood: meta('flood', 'Flood', 'Floods', 'floods', 'flood', 'drop'),
-  tsunami: meta('tsunami', 'Tsunami', 'Tsunamis', 'floods', 'flood', 'wave'),
-  landslide: meta('landslide', 'Landslide', 'Landslides', 'other', 'other', 'square'),
-  drought: meta('drought', 'Drought', 'Droughts', 'other', 'other', 'square'),
-  'dust-haze': meta('dust-haze', 'Dust and haze', 'Dust and haze', 'other', 'other', 'dot'),
+  flood: meta('flood', 'Flood', 'Floods', 'floods', 'flood', 'flood'),
+  tsunami: meta('tsunami', 'Tsunami', 'Tsunamis', 'floods', 'flood', 'tsunami'),
+  landslide: meta('landslide', 'Landslide', 'Landslides', 'other', 'other', 'landslide'),
+  drought: meta('drought', 'Drought', 'Droughts', 'other', 'other', 'drought'),
+  'dust-haze': meta('dust-haze', 'Dust and haze', 'Dust and haze', 'other', 'other', 'dust'),
   'sea-lake-ice': meta(
     'sea-lake-ice',
     'Sea and lake ice',
     'Sea and lake ice',
     'other',
     'other',
-    'dot',
+    'ice',
   ),
-  snow: meta('snow', 'Snow', 'Snow events', 'other', 'other', 'dot'),
+  snow: meta('snow', 'Snow', 'Snow events', 'other', 'other', 'snow'),
   'temperature-extreme': meta(
     'temperature-extreme',
     'Temperature extreme',
     'Temperature extremes',
     'other',
     'other',
-    'dot',
+    'heat',
   ),
-  other: meta('other', 'Other', 'Other events', 'other', 'other', 'dot'),
+  other: meta('other', 'Other', 'Other events', 'other', 'other', 'other'),
 };

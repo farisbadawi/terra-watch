@@ -21,7 +21,7 @@ test('loads the globe with every hazard and the disclaimer', async ({ page }) =>
     'aria-pressed',
     'true',
   );
-  await expect(page.getByText('Not an official warning system.')).toBeVisible();
+  await expect(page.getByText('Not an official warning service.').first()).toBeVisible();
 });
 
 test('opens an earthquake by clicking its marker on the globe', async ({ page, isMobile }) => {
@@ -46,13 +46,14 @@ test('finds an earthquake with the command palette and switches to Meteorologist
   await expect(page.getByRole('heading', { name: strongestQuake.title })).toBeVisible();
   await expect(page.getByText('What happened')).toBeVisible();
 
-  await page.getByRole('radio', { name: 'Meteorologist mode' }).click();
+  await page.getByRole('button', { name: /Change mode/ }).click();
+  await page.getByRole('menuitemradio', { name: /Meteorologist/ }).click();
   await expect(page.getByText('Origin time')).toBeVisible();
   await expect(page.getByText('Focal mechanism')).toBeVisible();
 });
 
 test('hazard toggles hide and show a whole group', async ({ page }) => {
-  const severe = page.getByRole('button', { name: /Severe storms/ });
+  const severe = page.getByRole('button', { name: /severe storms/i });
   const count = page.getByText(/^\d[\d,]* events$/).first();
   const before = await count.textContent();
   await severe.click();

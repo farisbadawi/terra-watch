@@ -56,6 +56,10 @@ export function useShortcuts(events: readonly HazardEvent[]) {
         case '_':
           engine?.zoom(-1);
           return;
+        case 'n':
+        case 'N':
+          engine?.resetNorth();
+          return;
         case '0':
           engine?.resetView(initialView());
           return;

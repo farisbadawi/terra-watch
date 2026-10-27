@@ -9,9 +9,10 @@ import {
   type HazardGroup,
 } from '@terra/shared';
 import type { AreaStyle } from './layers/AreaLayer';
-import type { PointStyle } from './layers/PointLayer';
-import { ageOpacity } from './layers/PointLayer';
-import { token, type Glyph } from './sprites';
+import { ageOpacity, type PointStyle } from './layers/HtmlPointLayer';
+import { token } from './sprites';
+import { magnitude } from '../lib/format';
+import { rowMetric } from '../lib/hazardFormat';
 
 export type Mode = 'explorer' | 'meteorologist';
 
@@ -40,37 +41,47 @@ const globeColor = (group: HazardGroup | 'cyclone') => {
   return token(`--globe-hazard-${name}`, '#c2cbda');
 };
 
-/** SPC's conventional report colors, used in Meteorologist mode. Shapes differ too, so color is never alone. */
+/** SPC's conventional report colors, used in Meteorologist mode. Pictograms differ too, so color is never alone. */
 const SPC_REPORT = { tornado: '#ff4d5e', wind: '#5bb1fe', hail: '#4ade80' } as const;
 
-/** Earthquake core size by magnitude (CSS px). */
-export const quakeSize = (m: number | null) =>
-  Math.max(3.5, Math.min(18, 4 + ((m ?? 2.5) - 2.5) * 2.1));
+/** Visible size of a minor quake dot by magnitude (CSS px). */
+const quakeDot = (m: number | null) => Math.max(5, Math.min(9, 5 + ((m ?? 2.5) - 2.5) * 1.6));
+/** Badge diameter by severity (CSS px). */
+const BADGE = { 1: 16, 2: 19, 3: 23, 4: 27 } as const;
 
 export function pointStyle(event: HazardEvent, now: number, mode: Mode): PointStyle {
   const age = now - Date.parse(event.startTime);
-  const severe = event.severity >= 3;
+  const sev = event.severity;
   if (isEarthquake(event)) {
     const live = age < LIVE_MS;
+    const minor = sev <= 1 && !live;
     return {
       color: globeColor('earthquakes'),
-      glyph: 'ring',
-      size: quakeSize(event.magnitude),
-      clusterable: event.severity <= 1 && !live,
+      glyph: 'quake',
+      tier: minor ? 'dot' : 'badge',
+      size: minor ? quakeDot(event.magnitude) : BADGE[Math.max(2, sev) as 2 | 3 | 4],
+      label: sev >= 3 ? `M${magnitude(event.magnitude)}` : undefined,
+      labelPriority: sev * 10 + (event.magnitude ?? 0),
+      clusterable: minor,
       live,
-      severe,
+      severe: sev >= 4,
       opacity: ageOpacity(age),
     };
   }
   if (isCyclone(event)) {
-    const cat = event.details.category ?? 0;
+    const d = event.details;
+    const cat = d.category ?? 0;
+    const strength = cat > 0 ? `Cat ${cat}` : d.classification === 'TD' ? 'TD' : 'TS';
     return {
       color: globeColor('cyclone'),
-      glyph: 'spiral',
-      size: 16 + cat * 2.5,
+      glyph: 'cyclone',
+      tier: 'badge',
+      size: 22 + cat * 1.4,
+      label: `${d.name} · ${strength}`,
+      labelPriority: 60 + cat,
       clusterable: false,
       live: true,
-      severe,
+      severe: cat >= 3,
       opacity: 1,
       // Cyclones spin counterclockwise in the northern hemisphere, clockwise in the southern.
       spin: event.anchor[1] >= 0 ? 1 : -1,
@@ -78,29 +89,43 @@ export function pointStyle(event: HazardEvent, now: number, mode: Mode): PointSt
   }
   if (isStormReport(event)) {
     const t = event.details.reportType;
-    const glyph: Glyph = t === 'tornado' ? 'funnel' : t === 'hail' ? 'dot' : 'square';
+    const color = mode === 'meteorologist' ? SPC_REPORT[t] : globeColor('tornadoes');
+    const notable = t === 'tornado' || sev >= 2;
     return {
-      // Tornado, hail, and wind reports share the severe storm violet in Explorer; shapes tell them apart.
-      color: mode === 'meteorologist' ? SPC_REPORT[t] : globeColor('tornadoes'),
-      glyph,
-      size: t === 'tornado' ? 11 : 7 + event.severity * 1.5,
-      clusterable: t !== 'tornado',
+      color,
+      glyph: t === 'tornado' ? 'tornado' : t === 'hail' ? 'hail' : 'wind',
+      tier: notable ? 'badge' : 'dot',
+      size: notable ? 17 : 6,
+      clusterable: true,
       live: age < LIVE_MS,
-      severe: t === 'tornado' && age < 6 * LIVE_MS,
+      severe: false,
       opacity: ageOpacity(age),
     };
   }
   const group = groupOf(event);
-  const glyph = HAZARDS[event.hazardType].glyph as Glyph;
   return {
     color: globeColor(group),
-    glyph,
-    size: 8 + event.severity * 2.5,
-    clusterable: event.severity <= 2,
+    glyph: HAZARDS[event.hazardType].glyph,
+    tier: 'badge',
+    size: BADGE[Math.max(1, sev) as 1 | 2 | 3 | 4],
+    label: sev >= 3 ? mapLabel(event) : undefined,
+    labelPriority: sev * 10,
+    clusterable: sev <= 2,
     live: false,
-    severe,
-    opacity: event.hazardType === 'sea-lake-ice' ? 0.7 : 1,
+    severe: sev >= 4,
+    opacity: event.hazardType === 'sea-lake-ice' ? 0.75 : 1,
   };
+}
+
+/** A label short enough for the map: a fire's size, otherwise its name. */
+function mapLabel(event: HazardEvent): string {
+  const metric = rowMetric(event).value;
+  if (metric) return metric;
+  const t = event.title.replace(
+    /^(Wildfire|Forest fires?|Fires?|Flood(ing)?|Volcano|Eruption)( in| of| at)?\s+/i,
+    '',
+  );
+  return t.length > 22 ? `${t.slice(0, 21)}…` : t;
 }
 
 /** Warning and watch polygons. Explorer uses hazard colors; Meteorologist uses the NWS conventions. */

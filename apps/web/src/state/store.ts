@@ -48,6 +48,9 @@ interface AppState {
   /** Where the camera is, for region detail requests. */
   view: ViewInfo | null;
   paletteOpen: boolean;
+  /** Set the first time someone drags, scrolls, or pinches the globe. */
+  globeTouched: boolean;
+  setGlobeTouched: () => void;
   setMode: (mode: Mode) => void;
   setTheme: (theme: Theme) => void;
   setLiveWindow: (window: LiveWindow) => void;
@@ -102,6 +105,10 @@ function initialLearn(): AppState['learn'] {
   return { moduleId, ...(focus ? { focus } : {}) };
 }
 
+/** `?event=<id>` opens an event (the panel's copy link button writes it). */
+const initialEvent = (): string | null =>
+  typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('event');
+
 const initialTheme = (): Theme =>
   document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 
@@ -113,9 +120,9 @@ export const useAppStore = create<AppState>()(
       liveWindow: 'week',
       minMagnitude: 2.5,
       sortBy: 'significance',
-      selectedId: null,
+      selectedId: initialEvent(),
       highlightedId: null,
-      flyNonce: 0,
+      flyNonce: initialEvent() ? 1 : 0,
       globeReady: false,
       introDone: false,
       globeError: null,
@@ -124,6 +131,8 @@ export const useAppStore = create<AppState>()(
       layers: DEFAULT_LAYERS,
       view: null,
       paletteOpen: false,
+      globeTouched: false,
+      setGlobeTouched: () => set((s) => (s.globeTouched ? s : { globeTouched: true })),
       setMode: (mode) => set({ mode }),
       setTheme: (theme) => {
         document.documentElement.dataset.theme = theme;
