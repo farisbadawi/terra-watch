@@ -7,7 +7,9 @@ import { cn } from '../../../components/ui/cn';
 import { NumberTicker } from '../../../components/ui/NumberTicker';
 import { Fact, Readout, Stage, StepSlider, type Step } from '../../kit';
 import type { LearnModuleProps } from '../../types';
-import { Scene, type ObjectId } from './Scene';
+import type { ObjectId } from './Scene';
+import { DamagePhotos } from './DamagePhotos';
+import { Scene3D } from './Scene3D';
 import {
   damageFor,
   EF_COLORS,
@@ -58,6 +60,11 @@ export default function EfScaleModule({ focus }: LearnModuleProps) {
   const replay = () => {
     setPassKey((k) => k + 1);
     setPassing(true);
+  };
+  // Each new rating replays the pass on an intact block.
+  const changeRating = (r: EfRating) => {
+    setRating(r);
+    if (!reduced) replay();
   };
 
   const sceneLabel = `${rating} tornado. ${OBJECTS.map((o) => `${o.label}: ${SURVEY_NOTES[o.id][damage[o.id]]}`).join(' ')}`;
@@ -119,7 +126,7 @@ export default function EfScaleModule({ focus }: LearnModuleProps) {
               </div>
             }
           >
-            <Scene
+            <Scene3D
               rating={level.index}
               damage={damage}
               passKey={passKey}
@@ -131,11 +138,7 @@ export default function EfScaleModule({ focus }: LearnModuleProps) {
           <StepSlider
             steps={STEPS}
             value={rating}
-            onChange={(r) => {
-              setRating(r);
-              // A new rating replays the pass right away, so the change is visible at once.
-              if (!reduced && r !== rating) replay();
-            }}
+            onChange={changeRating}
             label="Enhanced Fujita rating"
             className="mt-4"
           />
@@ -209,6 +212,8 @@ export default function EfScaleModule({ focus }: LearnModuleProps) {
           </div>
         </aside>
       </div>
+
+      <DamagePhotos rating={rating} color={color} />
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1.4fr_1fr]">
         <Fact title="How often">
