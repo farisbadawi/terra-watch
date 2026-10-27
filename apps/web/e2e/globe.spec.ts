@@ -98,3 +98,19 @@ test('keeps working when the API is down', async ({ page }) => {
   await expect(page.getByText('Live data is unavailable')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
+
+test('switches to the street map and back, keeping events and selection', async ({ page }) => {
+  await page.getByRole('application', { name: /Globe showing/ }).waitFor();
+  await page.keyboard.press('m');
+  const map = page.getByRole('application', { name: /Map showing/ });
+  await expect(map).toBeVisible();
+  const marker = page.locator(`.tw-m[aria-label="${strongestQuake.title}"]`).first();
+  await expect(marker).toBeAttached();
+  await runCommand(page, 'Nagqu');
+  await expect(
+    detailPanel(page).getByRole('heading', { name: strongestQuake.title }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('g');
+  await expect(page.getByRole('application', { name: /Globe showing/ })).toBeVisible();
+});

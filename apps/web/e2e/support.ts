@@ -60,6 +60,18 @@ export async function mockApi(
   });
   if (offlineImagery) {
     await page.route(/gibs\.earthdata\.nasa\.gov|tiles\.maps\.eox\.at/, (route) => route.abort());
+    // The map's vector style, replaced by a plain background so the suite never touches the network.
+    await page.route(/tiles\.openfreemap\.org/, (route) =>
+      route.request().url().includes('/styles/')
+        ? route.fulfill({
+            json: {
+              version: 8,
+              sources: {},
+              layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#1b2130' } }],
+            },
+          })
+        : route.abort(),
+    );
   }
 }
 
