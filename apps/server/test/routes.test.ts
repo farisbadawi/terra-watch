@@ -114,6 +114,7 @@ describe('GET /api/status', () => {
       'nws',
       'spc',
       'iem',
+      'gfs',
     ]);
     expect(status.sources.every((s) => s.state === 'unknown')).toBe(true);
   });

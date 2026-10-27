@@ -18,9 +18,19 @@ export interface HttpClientOptions {
   retries?: number;
 }
 
+/** An inclusive byte range; a null `end` reads to the end of the file. */
+export interface ByteRange {
+  start: number;
+  end: number | null;
+}
+
 export interface HttpClient {
   json<T = unknown>(url: string): Promise<T>;
   text(url: string): Promise<string>;
+  /** The raw body, or just `range` of it (the upstream must answer 206). */
+  bytes(url: string, range?: ByteRange): Promise<Uint8Array>;
+  /** A HEAD request: false when the upstream answers 404 or 403 (S3's answer for a missing key). */
+  exists(url: string): Promise<boolean>;
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -32,13 +42,18 @@ export function createHttpClient({
   timeoutMs = 15_000,
   retries = 1,
 }: HttpClientOptions): HttpClient {
-  async function request(url: string, accept: string): Promise<Response> {
+  async function request(
+    url: string,
+    accept: string,
+    init: { method?: string; headers?: Record<string, string> } = {},
+  ): Promise<Response> {
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
       if (attempt > 0) await sleep(400 * attempt);
       try {
         const res = await fetchImpl(url, {
-          headers: { 'User-Agent': userAgent, Accept: accept },
+          method: init.method ?? 'GET',
+          headers: { 'User-Agent': userAgent, Accept: accept, ...init.headers },
           signal: AbortSignal.timeout(timeoutMs),
         });
         if (!res.ok) {
@@ -81,6 +96,32 @@ export function createHttpClient({
     async text(url: string): Promise<string> {
       const res = await request(url, 'text/csv, text/plain, */*');
       return res.text();
+    },
+    async bytes(url: string, range?: ByteRange): Promise<Uint8Array> {
+      const headers: Record<string, string> = range
+        ? { Range: `bytes=${range.start}-${range.end ?? ''}` }
+        : {};
+      const res = await request(url, 'application/octet-stream, */*', { headers });
+      if (range && res.status !== 206) {
+        // A server that ignores Range would send the whole file (41 MB for one GFS hour).
+        await res.body?.cancel();
+        throw new UpstreamError(`Upstream ignored the byte range (${res.status})`, res.status, url);
+      }
+      const body = new Uint8Array(await res.arrayBuffer());
+      if (range?.end != null && body.length !== range.end - range.start + 1) {
+        throw new UpstreamError(`Upstream sent ${body.length} bytes for a byte range`, 206, url);
+      }
+      return body;
+    },
+    async exists(url: string): Promise<boolean> {
+      try {
+        await request(url, '*/*', { method: 'HEAD' });
+        return true;
+      } catch (error) {
+        if (error instanceof UpstreamError && (error.status === 404 || error.status === 403))
+          return false;
+        throw error;
+      }
     },
   };
 }

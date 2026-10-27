@@ -22,7 +22,7 @@ const envSchema = z.object({
     .string()
     .default('TerraWatch/0.1 (+https://github.com/farisbadawi/terra-watch)'),
   FIRMS_MAP_KEY: z.string().optional(),
-  /** Where long lived upstream data (NWS zone shapes) is cached on disk. Empty disables the disk cache. */
+  /** Where long lived upstream data (NWS zone shapes, decoded GFS hours) is cached on disk. Empty disables the disk cache. */
   CACHE_DIR: z.string().default(fileURLToPath(new URL('../.cache', import.meta.url))),
 });
 

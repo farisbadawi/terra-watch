@@ -17,6 +17,7 @@ export const SOURCE_IDS = [
   'nws',
   'spc',
   'iem',
+  'gfs',
   'geonames',
   'nasa-gibs',
   'eox',
@@ -136,6 +137,16 @@ export const SOURCES: Record<SourceId, SourceInfo> = {
     commercialUse: 'conditions',
     commercialNote:
       'A university service with finite capacity: always cached by the gateway, never called from browsers.',
+  },
+  gfs: {
+    id: 'gfs',
+    name: 'NOAA NCEP Global Forecast System (GFS)',
+    shortName: 'GFS',
+    kind: 'data',
+    homepage: 'https://registry.opendata.aws/noaa-gfs-bdp-pds/',
+    attribution: 'Model data: NOAA NCEP GFS',
+    license: 'Public domain (U.S. Government work)',
+    commercialUse: 'allowed',
   },
   geonames: {
     id: 'geonames',
