@@ -59,8 +59,6 @@ export interface MapEngineOptions {
   view: MapView;
   onSelect: (id: string | null) => void;
   onHover: (info: { pick: MapPick; x: number; y: number } | null) => void;
-  /** The user kept zooming out past the whole world: hand back to the globe. */
-  onZoomOutPastLimit: (view: MapView) => void;
   /** Padding the camera should leave for panels. */
   padding: () => { top: number; right: number; bottom: number; left: number };
 }
@@ -174,14 +172,6 @@ export class MapEngine {
       const hit = this.map.queryRenderedFeatures(e.point, { layers: this.interactiveLayers() });
       this.map.getCanvas().style.cursor = hit.length ? 'pointer' : '';
     });
-    // Zooming out past the whole world hands back to the globe.
-    container.addEventListener(
-      'wheel',
-      (e) => {
-        if (e.deltaY > 0 && this.map.getZoom() <= 1.6) this.options.onZoomOutPastLimit(this.view());
-      },
-      { passive: true },
-    );
   }
 
   view(): MapView {
@@ -195,6 +185,20 @@ export class MapEngine {
 
   resize() {
     this.map.resize();
+  }
+
+  /** Resolves when the map has drawn everything in view (or after `timeoutMs`), for a clean crossfade. */
+  whenIdle(timeoutMs = 900): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        window.clearTimeout(t);
+        this.map.off('idle', done);
+        resolve();
+      };
+      const t = window.setTimeout(done, timeoutMs);
+      this.map.once('idle', done);
+      this.map.triggerRepaint();
+    });
   }
 
   setTheme(theme: 'dark' | 'light') {

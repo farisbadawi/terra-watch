@@ -115,8 +115,6 @@ export interface GlobeEngineOptions {
   onFatal?: (error: unknown) => void;
   /** The first time someone drags, scrolls, or pinches the globe (for the navigation hint). */
   onInteract?: () => void;
-  /** Wheel zoom past the closest the globe goes: hand off to the street level map. */
-  onZoomPastLimit?: () => void;
   /** Camera settled somewhere new (debounced). */
   onViewChange?: (view: ViewInfo) => void;
   /** A click on an SPC outlook area. */
@@ -240,9 +238,10 @@ export class GlobeEngine {
     const imagery = createBaseImagery();
     globe.imageryLayers.add(imagery.blueMarble);
     globe.imageryLayers.add(imagery.sentinel);
+    for (const layer of imagery.usgs) globe.imageryLayers.add(layer);
     globe.imageryLayers.add(imagery.cityLights);
     this.cityLights = imagery.cityLights;
-    this.dayLayers = [imagery.blueMarble, imagery.sentinel];
+    this.dayLayers = [imagery.blueMarble, imagery.sentinel, ...imagery.usgs];
     globe.baseColor = Color.fromCssColorString('#0a1424');
     globe.enableLighting = true;
     globe.showGroundAtmosphere = true;
@@ -394,23 +393,7 @@ export class GlobeEngine {
     canvas.addEventListener('pointerdown', down);
     window.addEventListener('pointerup', up);
     canvas.addEventListener('contextmenu', noMenu);
-    let lastHandoff = 0;
-    canvas.addEventListener(
-      'wheel',
-      (e) => {
-        this.options.onInteract?.();
-        const now = performance.now();
-        if (
-          e.deltaY < 0 &&
-          scene.camera.positionCartographic.height < MIN_ZOOM_DISTANCE * 1.8 &&
-          now - lastHandoff > 1000
-        ) {
-          lastHandoff = now;
-          this.options.onZoomPastLimit?.();
-        }
-      },
-      { passive: true },
-    );
+    canvas.addEventListener('wheel', () => this.options.onInteract?.(), { passive: true });
     this.removeListeners.push(() => {
       canvas.removeEventListener('pointerdown', down);
       window.removeEventListener('pointerup', up);
@@ -787,6 +770,12 @@ export class GlobeEngine {
   /** Stops rendering while the map is on screen, so the hidden globe costs nothing. */
   setPaused(paused: boolean) {
     this.widget.useDefaultRenderLoop = !paused;
+  }
+
+  /** Resolves once the imagery in view has loaded (or after `timeoutMs`), for a clean crossfade. */
+  whenSettled(timeoutMs = 900): Promise<void> {
+    this.widget.useDefaultRenderLoop = true;
+    return this.whenTilesSettle(timeoutMs);
   }
 
   /** Puts the camera straight above a point (tests, deep links, and the map view handoff). */

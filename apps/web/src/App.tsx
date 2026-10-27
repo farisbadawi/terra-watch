@@ -32,6 +32,13 @@ export function App() {
   const surface = useAppStore((s) => s.surface);
   const [mapOpened, setMapOpened] = useState(surface === 'map');
   if (surface === 'map' && !mapOpened) setMapOpened(true);
+  // Load the map quietly once the intro is over, so the first switch is instant.
+  const introDone = useAppStore((s) => s.introDone);
+  useEffect(() => {
+    if (!introDone || mapOpened) return;
+    const t = window.setTimeout(() => setMapOpened(true), 2500);
+    return () => window.clearTimeout(t);
+  }, [introDone, mapOpened]);
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-space text-ink">

@@ -16,7 +16,7 @@ import {
 import { decodeFields } from '../../map/fields';
 import { mapController } from '../../globe/controller';
 import type { HoverInfo } from '../../globe/GlobeEngine';
-import { mapEngineRef, switchSurface } from '../../lib/switchSurface';
+import { mapEngineRef, surfaceStyle } from '../../lib/switchSurface';
 import { MapEngine } from '../../map/MapEngine';
 import { weatherLayer } from '../../map/weatherCatalog';
 import { useAppStore } from '../../state/store';
@@ -78,7 +78,6 @@ export function MapView() {
               }
             : null,
         ),
-      onZoomOutPastLimit: () => switchSurface('globe'),
       padding: () => {
         const detail = useAppStore.getState().selectedId != null;
         return {
@@ -108,10 +107,7 @@ export function MapView() {
   }, []);
 
   useEffect(() => {
-    if (!active) return;
-    engineRef.current?.resize();
-    const v = useAppStore.getState().mapView;
-    if (v) engineRef.current?.jumpTo(v);
+    if (active) engineRef.current?.resize();
   }, [active]);
 
   useEffect(() => engineRef.current?.setTheme(theme), [theme]);
@@ -170,15 +166,7 @@ export function MapView() {
   const label = `Map showing ${events.filter((e) => !isAlert(e)).length} events. Drag to pan, scroll to zoom, right drag to rotate.`;
 
   return (
-    <div
-      className="absolute inset-0 transition-opacity duration-300"
-      style={{
-        opacity: active ? 1 : 0,
-        visibility: active ? 'visible' : 'hidden',
-        pointerEvents: active ? 'auto' : 'none',
-      }}
-      aria-hidden={!active}
-    >
+    <div className="absolute inset-0" style={surfaceStyle(active)} aria-hidden={!active}>
       {/* MapLibre's stylesheet makes its container position: relative, so size it explicitly. */}
       <div
         ref={container}

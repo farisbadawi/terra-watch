@@ -5,7 +5,7 @@ import { globeController } from '../../globe/controller';
 import { useAllEvents, useFires, useMesoscale, useSpcOutlook } from '../../data/queries';
 import { moduleForConcept } from '../../learn/registry';
 import { useVisibleEvents } from '../events/useVisibleEvents';
-import { switchSurface } from '../../lib/switchSurface';
+import { surfaceStyle } from '../../lib/switchSurface';
 import { usePrefersReducedMotion } from '../../lib/hooks';
 import { initialView } from '../../lib/region';
 import { useAppStore } from '../../state/store';
@@ -61,7 +61,6 @@ export function GlobeView() {
         onHover: setHover,
         onViewChange: setView,
         onInteract: () => useAppStore.getState().setGlobeTouched(),
-        onZoomPastLimit: () => switchSurface('map'),
         onOutlook: (pick) => {
           const def = moduleForConcept(pick.category === 'cig' ? 'cig' : 'spc-risk');
           if (def) openLearn(def.id, pick.label);
@@ -117,7 +116,15 @@ export function GlobeView() {
   }, [events, introDone]);
 
   const surface = useAppStore((s) => s.surface);
-  useEffect(() => engineRef.current?.setPaused(surface !== 'globe'), [surface]);
+  // Keep rendering through the fade out, then stop.
+  useEffect(() => {
+    if (surface === 'globe') {
+      engineRef.current?.setPaused(false);
+      return;
+    }
+    const t = window.setTimeout(() => engineRef.current?.setPaused(true), 500);
+    return () => window.clearTimeout(t);
+  }, [surface]);
 
   // Fly only for user initiated selections (list clicks, globe clicks, keyboard).
   useEffect(() => {
@@ -135,12 +142,8 @@ export function GlobeView() {
 
   return (
     <div
-      className="absolute inset-0 transition-opacity duration-300"
-      style={
-        surface === 'globe'
-          ? undefined
-          : { opacity: 0, visibility: 'hidden', pointerEvents: 'none' }
-      }
+      className="absolute inset-0"
+      style={surfaceStyle(surface === 'globe')}
       aria-hidden={surface !== 'globe' || undefined}
     >
       <div className="space-backdrop absolute inset-0 hidden light:block" aria-hidden />

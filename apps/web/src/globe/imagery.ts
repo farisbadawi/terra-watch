@@ -108,6 +108,8 @@ export interface BaseImagery {
   sentinel: ImageryLayer;
   /** VIIRS Black Marble city lights, only visible on the night side. */
   cityLights: ImageryLayer;
+  /** USGS aerial imagery for the United States, down to about 1 m: sharp street level close ups. */
+  usgs: ImageryLayer[];
 }
 
 export function createBaseImagery(): BaseImagery {
@@ -149,5 +151,26 @@ export function createBaseImagery(): BaseImagery {
     gamma: 0.9,
   });
 
-  return { blueMarble, sentinel, cityLights };
+  // US only, so it is limited to the states and territories it covers (no requests elsewhere).
+  const US_AREAS = [
+    Rectangle.fromDegrees(-125, 24, -66.5, 49.5),
+    Rectangle.fromDegrees(-170, 51, -129.5, 71.5),
+    Rectangle.fromDegrees(-160.5, 18.8, -154.6, 22.4),
+    Rectangle.fromDegrees(-67.4, 17.8, -64.5, 18.6),
+  ];
+  const usgs = US_AREAS.map(
+    (rectangle) =>
+      new ImageryLayer(
+        new UrlTemplateImageryProvider({
+          url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',
+          maximumLevel: 16,
+          rectangle,
+          credit: new Credit(SOURCES['usgs-imagery'].attribution),
+        }),
+        // From about city scale down: Sentinel-2 stays the base wider out.
+        { minimumTerrainLevel: 11, nightAlpha: 0.62, dayAlpha: 1, saturation: 1.02 },
+      ),
+  );
+
+  return { blueMarble, sentinel, cityLights, usgs };
 }

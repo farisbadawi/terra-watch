@@ -19,8 +19,11 @@ export const SOURCE_IDS = [
   'iem',
   'gfs',
   'geonames',
+  'natural-earth',
   'nasa-gibs',
   'eox',
+  'usgs-imagery',
+  'nexrad',
   'cesium',
 ] as const;
 export type SourceId = (typeof SOURCE_IDS)[number];
@@ -158,6 +161,16 @@ export const SOURCES: Record<SourceId, SourceInfo> = {
     license: 'CC BY 4.0',
     commercialUse: 'allowed',
   },
+  'natural-earth': {
+    id: 'natural-earth',
+    name: 'Natural Earth marine areas',
+    shortName: 'Natural Earth',
+    kind: 'software',
+    homepage: 'https://www.naturalearthdata.com/',
+    attribution: 'Sea and ocean names: Natural Earth.',
+    license: 'Public domain',
+    commercialUse: 'allowed',
+  },
   'nasa-gibs': {
     id: 'nasa-gibs',
     name: 'NASA Global Imagery Browse Services (GIBS)',
@@ -183,6 +196,29 @@ export const SOURCES: Record<SourceId, SourceInfo> = {
     commercialUse: 'conditions',
     commercialNote:
       'The public endpoint allows commercial apps for the 2016 mosaic under fair use, with no uptime guarantee or SLA. Later years need a paid EOX license. For production, cache tiles or buy a dedicated endpoint.',
+  },
+  'usgs-imagery': {
+    id: 'usgs-imagery',
+    name: 'USGS The National Map, imagery',
+    shortName: 'USGS',
+    kind: 'imagery',
+    homepage: 'https://www.usgs.gov/programs/national-geospatial-program/national-map',
+    attribution:
+      'Map services and data available from U.S. Geological Survey, National Geospatial Program.',
+    license: 'Public domain (U.S. Government work)',
+    commercialUse: 'allowed',
+    commercialNote: 'United States only, down to about 1 m. No SLA.',
+  },
+  nexrad: {
+    id: 'nexrad',
+    name: 'NOAA NWS NEXRAD radar (per site, via NCEP)',
+    shortName: 'NOAA NEXRAD',
+    kind: 'imagery',
+    homepage: 'https://opengeo.ncep.noaa.gov/geoserver/www/index.html',
+    attribution: 'Radar: NOAA National Weather Service NEXRAD, served by NCEP.',
+    license: 'Public domain (U.S. Government work)',
+    commercialUse: 'allowed',
+    commercialNote: 'WMS with no fees or access constraints. Proxied and cached by the gateway.',
   },
   cesium: {
     id: 'cesium',
