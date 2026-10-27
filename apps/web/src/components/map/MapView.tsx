@@ -24,6 +24,7 @@ export function MapView() {
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const surface = useAppStore((s) => s.surface);
   const theme = useAppStore((s) => s.theme);
+  const mapBase = useAppStore((s) => s.mapBase);
   const mode = useAppStore((s) => s.mode);
   const layers = useAppStore((s) => s.layers);
   const selectedId = useAppStore((s) => s.selectedId);
@@ -88,6 +89,7 @@ export function MapView() {
   }, [active]);
 
   useEffect(() => engineRef.current?.setTheme(theme), [theme]);
+  useEffect(() => engineRef.current?.setBase(mapBase), [mapBase]);
   useEffect(() => engineRef.current?.setMode(mode), [mode]);
   useEffect(() => engineRef.current?.setVisibility(layers), [layers]);
   useEffect(() => engineRef.current?.setEvents(events as HazardEvent[]), [events]);

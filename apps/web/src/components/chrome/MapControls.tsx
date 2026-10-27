@@ -7,6 +7,7 @@ import { usePrefersReducedMotion } from '../../lib/hooks';
 import { cn } from '../ui/cn';
 import { Tooltip } from '../ui/Tooltip';
 import { MapKey } from './MapKey';
+import { MapLayersButton } from '../map/MapLayersButton';
 
 function ControlButton({
   label,
@@ -94,10 +95,12 @@ function Compass() {
   );
 }
 
-/** Bottom right map controls: zoom, compass, home, and the map key. */
+/** Bottom right map controls: zoom, compass, home, the map key, and on the map, its layers. */
 export function MapControls() {
+  const surface = useAppStore((s) => s.surface);
   return (
     <div className="flex flex-col items-end gap-2">
+      {surface === 'map' && <MapLayersButton />}
       <MapKey />
       <div
         className="glass flex flex-col overflow-hidden rounded-xl"

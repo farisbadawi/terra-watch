@@ -19,6 +19,9 @@ import { clusterElement, markerElement, onTap } from '../globe/markerDom';
 import { alertStyle, coneStyle, pointStyle, type Mode } from '../globe/styles';
 import { token } from '../globe/sprites';
 import { unwrap, unwrapGeometry } from './geo';
+import { hybridStyle } from './hybridStyle';
+
+export type MapBase = 'streets' | 'satellite';
 
 /** OpenFreeMap: OpenStreetMap vector tiles, free for any use including commercial, no key. */
 const STYLES = {
@@ -107,6 +110,7 @@ export class MapEngine {
   private fires: FiresResponse | null = null;
   private outlook: SpcOutlookResponse | null = null;
   private theme: 'dark' | 'light';
+  private base: MapBase = 'streets';
   private destroyed = false;
 
   constructor(
@@ -173,8 +177,23 @@ export class MapEngine {
   setTheme(theme: 'dark' | 'light') {
     if (theme === this.theme) return;
     this.theme = theme;
+    if (this.base === 'streets') this.applyStyle();
+  }
+
+  /** Street map, or satellite imagery with roads and names on top. */
+  setBase(base: MapBase) {
+    if (base === this.base) return;
+    this.base = base;
+    this.applyStyle();
+  }
+
+  private applyStyle() {
     this.styleReady = false;
-    this.map.setStyle(STYLES[theme]);
+    if (this.base === 'streets') this.map.setStyle(STYLES[this.theme]);
+    else
+      void hybridStyle().then(
+        (style) => !this.destroyed && this.base === 'satellite' && this.map.setStyle(style),
+      );
   }
 
   setMode(mode: Mode) {

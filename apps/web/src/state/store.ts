@@ -62,6 +62,9 @@ interface AppState {
   /** Where the map opens (the globe's view at the moment of the switch). */
   mapView: MapViewState | null;
   setSurface: (surface: Surface, mapView?: MapViewState) => void;
+  /** The map's base: the street map, or satellite imagery with names. */
+  mapBase: 'streets' | 'satellite';
+  setMapBase: (base: 'streets' | 'satellite') => void;
   setMode: (mode: Mode) => void;
   setTheme: (theme: Theme) => void;
   setLiveWindow: (window: LiveWindow) => void;
@@ -147,6 +150,8 @@ export const useAppStore = create<AppState>()(
       surface: 'globe',
       mapView: null,
       setSurface: (surface, mapView) => set((s) => ({ surface, mapView: mapView ?? s.mapView })),
+      mapBase: 'streets',
+      setMapBase: (mapBase) => set({ mapBase }),
       setMode: (mode) => set({ mode }),
       setTheme: (theme) => {
         document.documentElement.dataset.theme = theme;
@@ -196,6 +201,7 @@ export const useAppStore = create<AppState>()(
         layers: s.layers,
         surface: s.surface,
         mapView: s.mapView,
+        mapBase: s.mapBase,
       }),
       // Older saved preferences predate layers and the significance sort.
       migrate: (persisted) => ({
