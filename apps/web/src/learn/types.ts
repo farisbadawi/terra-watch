@@ -25,7 +25,11 @@ export type ConceptKey =
   | 'vei'
   | 'wildfire-spread'
   | 'frp'
-  | 'flood-depth';
+  | 'flood-depth'
+  | 'radar-reflectivity'
+  | 'radar-velocity'
+  | 'hook-echo'
+  | 'debris-signature';
 
 export interface LearnModuleProps {
   /** Value to open on, in the concept's own notation: 'EF3', '4', '6.5', 'ENH', 'warning'. */
