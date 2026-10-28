@@ -8,6 +8,7 @@ import { MobileChrome } from './components/layout/MobileChrome';
 import { useAllEvents } from './data/queries';
 import { useIsDesktop } from './lib/hooks';
 import { useShortcuts } from './lib/useShortcuts';
+import { applyWeatherLink } from './lib/weatherLink';
 import { LearnHub } from './learn/LearnHub';
 import { LearnSheet } from './learn/LearnSheet';
 import { useAppStore } from './state/store';
@@ -27,6 +28,8 @@ export function App() {
   const globeReady = useAppStore((s) => s.globeReady);
   const desktop = useIsDesktop();
   const events = useVisibleEvents();
+  // A `?weather=` link opens the map with that layer on.
+  useEffect(() => applyWeatherLink(), []);
   useShortcuts(events);
   // The map loads the first time it is opened and then stays mounted for instant switching.
   const surface = useAppStore((s) => s.surface);
