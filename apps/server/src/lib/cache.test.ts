@@ -36,6 +36,24 @@ describe('SwrCache', () => {
     expect(result).toMatchObject({ value: 'a', stale: true });
   });
 
+  it('serves an old value at once, flagged stale, while it refreshes', async () => {
+    let now = 0;
+    const cache = new SwrCache(10, () => now);
+    await cache.get('k', policy, async () => 'a');
+    now = 5000;
+    let release: (v: string) => void = () => undefined;
+    const slow = new Promise<string>((r) => (release = r));
+    // A slow upstream does not hold the caller up.
+    expect(await cache.get('k', policy, () => slow)).toMatchObject({ value: 'a', stale: true });
+    release('b');
+    await slow;
+    await Promise.resolve();
+    expect(await cache.get('k', policy, async () => 'c')).toMatchObject({
+      value: 'b',
+      stale: false,
+    });
+  });
+
   it('throws when the upstream fails and nothing usable is cached', async () => {
     let now = 0;
     const cache = new SwrCache(10, () => now);

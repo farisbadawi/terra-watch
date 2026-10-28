@@ -1,9 +1,10 @@
-import { ChevronDown, GraduationCap, LocateFixed, Pause, Play } from 'lucide-react';
+import { ChevronDown, GraduationCap, LocateFixed, Pause, Play, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { defaultFrame, useActiveWeather, useLayerFrames, useRadarSites } from '../../data/queries';
 import { learnModule } from '../../learn/registry';
 import { mapEngineRef } from '../../lib/switchSurface';
 import { sitesNear, type RadarSite } from '../../map/radar';
+import { IconButton } from '../ui/IconButton';
 import { Popover } from '../ui/Popover';
 import { relativeTime } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
@@ -83,30 +84,41 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
           {playing ? <Pause className="size-4" /> : <Play className="ml-0.5 size-4" />}
         </button>
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-sm font-semibold text-ink">{def.label}</span>
               {def.site && <RadarPicker site={site} />}
             </span>
-            <span className="num shrink-0 text-xs text-ink-2">
-              {current ? (
-                <>
-                  {forecast ? forecastTime(current.time) : fmtTime(current.time, daily)}
-                  {!daily && (
-                    <span className="text-ink-3">
-                      {' '}
-                      ·{' '}
-                      {forecast
-                        ? forecastOffset(current.time, now)
-                        : relativeTime(current.time, now)}
-                    </span>
-                  )}
-                </>
-              ) : def.site && !site ? (
-                'No radar here'
-              ) : frames.length === 0 ? (
-                'Loading frames'
-              ) : null}
+            <span className="flex shrink-0 items-center gap-1">
+              <span className="num text-xs text-ink-2">
+                {current ? (
+                  <>
+                    {forecast ? forecastTime(current.time) : fmtTime(current.time, daily)}
+                    {!daily && (
+                      <span className="text-ink-3">
+                        {' '}
+                        ·{' '}
+                        {forecast
+                          ? forecastOffset(current.time, now)
+                          : relativeTime(current.time, now)}
+                      </span>
+                    )}
+                  </>
+                ) : def.site && !site ? (
+                  'No radar here'
+                ) : frames.length === 0 ? (
+                  'Loading frames'
+                ) : null}
+              </span>
+              <IconButton
+                label={`Turn off ${def.label.toLowerCase()}`}
+                onClick={() => setWeather(null)}
+                size="sm"
+                tooltipSide="top"
+                className="-my-1 -mr-1.5"
+              >
+                <X className="size-4" />
+              </IconButton>
             </span>
           </div>
           <input

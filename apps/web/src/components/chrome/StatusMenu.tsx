@@ -23,13 +23,10 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
   const status = useSourceStatus();
   const sources = status.data?.sources ?? [];
   const apiDown = status.isError && quakes.isError;
-  const worst = apiDown
-    ? 'down'
-    : sources.some((s) => s.state === 'down')
-      ? 'down'
-      : sources.some((s) => s.state === 'degraded') || quakes.data?.meta.stale
-        ? 'degraded'
-        : 'ok';
+  // "Offline" only when our own gateway is unreachable. One upstream agency failing is
+  // "Live" with an amber dot and a count: everything else is still current.
+  const troubled = sources.filter((s) => s.state === 'down' || s.state === 'degraded').length;
+  const worst = apiDown ? 'down' : troubled > 0 || quakes.data?.meta.stale ? 'degraded' : 'ok';
   const fetchedAt = quakes.data?.meta.fetchedAt;
 
   return (
@@ -52,12 +49,19 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
             aria-hidden
           />
           <span className={cn('font-medium text-ink', compact && 'sr-only')}>
-            {worst === 'ok' ? 'Live' : worst === 'degraded' ? 'Degraded' : 'Offline'}
+            {worst === 'down' ? 'Offline' : 'Live'}
           </span>
-          {!compact && fetchedAt && (
+          {!compact && worst === 'degraded' && troubled > 0 ? (
             <span className="num hidden text-ink-3 lg:inline">
-              updated {relativeTime(fetchedAt, now)}
+              {troubled} {troubled === 1 ? 'source' : 'sources'} delayed
             </span>
+          ) : (
+            !compact &&
+            fetchedAt && (
+              <span className="num hidden text-ink-3 lg:inline">
+                updated {relativeTime(fetchedAt, now)}
+              </span>
+            )
           )}
         </button>
       )}

@@ -3,7 +3,7 @@ import {
   eventsResponseSchema,
   statusResponseSchema,
 } from '@terra/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import detailFixture from '../src/sources/usgs/fixtures/detail-us6000u43g.json';
@@ -71,8 +71,11 @@ describe('GET /api/events', () => {
     const res = await app.inject('/api/events?window=week');
     expect(res.statusCode).toBe(200);
     expect(eventsResponseSchema.parse(res.json()).meta.stale).toBe(true);
-    const status = statusResponseSchema.parse((await app.inject('/api/status')).json());
-    expect(status.sources.find((s) => s.id === 'usgs')?.state).toBe('degraded');
+    // The old data is served at once; the failed refresh behind it marks the source degraded.
+    await vi.waitFor(async () => {
+      const status = statusResponseSchema.parse((await app.inject('/api/status')).json());
+      expect(status.sources.find((s) => s.id === 'usgs')?.state).toBe('degraded');
+    });
   });
 
   it('answers 502 and reports the source as down when there is nothing cached', async () => {

@@ -32,6 +32,7 @@ import {
 } from './fields';
 import { WeatherController, type WeatherFrame } from './WeatherController';
 import { rangeRings, type RadarSite } from './radar';
+import { registerSmoothTiles } from './smoothTiles';
 import { WindParticles } from './WindParticles';
 import type { WeatherLayerDef } from './weatherCatalog';
 
@@ -143,6 +144,7 @@ export class MapEngine {
     private readonly options: MapEngineOptions,
   ) {
     this.theme = options.theme;
+    registerSmoothTiles();
     this.map = new maplibregl.Map({
       container,
       style: STYLES[options.theme],

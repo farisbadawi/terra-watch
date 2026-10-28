@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { smoothTileUrl } from './smoothTiles';
 import type { WeatherLayerDef } from './weatherCatalog';
 
 /** One frame of a weather layer: the time it shows and the tile key for each source. */
@@ -52,7 +53,11 @@ export class WeatherController {
       if (!this.map.getSource(id)) {
         this.map.addSource(id, {
           type: 'raster',
-          tiles: [absolute(`${API}/tiles/${src.tile}/${key}/{z}/{x}/{y}.png`)],
+          tiles: [
+            src.smooth
+              ? smoothTileUrl(`${API}/tiles/${src.tile}/${key}/{z}/{x}/{y}.png`, src.smooth)
+              : absolute(`${API}/tiles/${src.tile}/${key}/{z}/{x}/{y}.png`),
+          ],
           tileSize: 256,
           maxzoom: src.maxZoom,
           ...(src.bounds ? { bounds: src.bounds } : {}),

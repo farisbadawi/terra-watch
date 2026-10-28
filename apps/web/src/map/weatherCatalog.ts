@@ -26,6 +26,8 @@ export interface WeatherSource {
   /** Gateway tile layer id. */
   tile: string;
   maxZoom: number;
+  /** Blur in tile pixels that melts the radar's square cells into smooth echoes (map/smoothTiles.ts). */
+  smooth?: number;
   /** West, south, east, north: where the source has data, so no empty tiles are requested elsewhere. */
   bounds?: [number, number, number, number];
 }
@@ -153,8 +155,11 @@ export const WEATHER_LAYERS: WeatherLayerDef[] = [
     hint: 'Rain and storms right now, every 5 minutes (US and Canada)',
     kind: 'raster',
     sources: [
-      { tile: 'radar-na', maxZoom: 10, bounds: [-170, 40, -50, 75] },
-      { tile: 'radar-us', maxZoom: 10, bounds: [-130, 20, -60, 52] },
+      // Requested only down to the data's own resolution (ECCC 1 km, IEM about 500 m) and
+      // smoothed (map/smoothTiles.ts). Canada's network fills in north of the border; US
+      // radars already reach about 230 km into southern Ontario and Quebec.
+      { tile: 'radar-na', maxZoom: 7, smooth: 2, bounds: [-141, 48.9, -52, 75] },
+      { tile: 'radar-us', maxZoom: 8, smooth: 1.8, bounds: [-130, 20, -60, 52] },
     ],
     frames: 12,
     timeline: 'observed',

@@ -2,9 +2,11 @@
  * In-memory cache with stale-while-revalidate and request de-duplication.
  *
  * Fresh entries are served directly. Entries past their TTL but inside the
- * stale window are served immediately while a background refresh runs. When a
- * refresh fails, the last good value keeps being served (flagged as stale) for
- * up to `maxStaleMs`, so a flaky upstream never blanks the globe.
+ * stale window are served immediately while a background refresh runs. Older
+ * entries, up to `maxStaleMs`, are also served at once (flagged stale) while
+ * the refresh runs, so nobody waits on a slow agency when we have something
+ * to show; only an empty cache waits for the upstream. A failing upstream
+ * never blanks the globe.
  */
 
 interface Entry<T> {
@@ -50,6 +52,11 @@ export class SwrCache {
     if (entry && age <= policy.ttlMs + policy.staleWhileRevalidateMs) {
       void this.refresh(key, load).catch(() => undefined);
       return this.result(entry, this.failing.has(key));
+    }
+
+    if (entry && age <= policy.maxStaleMs) {
+      void this.refresh(key, load).catch(() => undefined);
+      return this.result(entry, true);
     }
 
     try {

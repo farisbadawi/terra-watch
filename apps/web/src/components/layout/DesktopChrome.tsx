@@ -74,7 +74,8 @@ export function DesktopChrome() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0, right }}
         transition={{ ...spring.panel, delay: delay(2) }}
-        className="absolute bottom-gutter z-10 flex flex-col items-end gap-2"
+        // The box is as wide as the credit line; only the controls themselves take clicks.
+        className="pointer-events-none absolute bottom-gutter z-10 flex flex-col items-end gap-2 *:pointer-events-auto"
         style={{ right }}
       >
         <MapControls />
