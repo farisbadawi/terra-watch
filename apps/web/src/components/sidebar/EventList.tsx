@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { useCallback, useEffect, useRef, type KeyboardEvent } from 'react';
 import { ease } from '../../design/motion';
 import { useEarthquakes, useLiveEvents } from '../../data/queries';
+import { relativeTime } from '../../lib/format';
 import { useNow, usePrefersReducedMotion } from '../../lib/hooks';
 import { useAppStore, type SortKey } from '../../state/store';
 import { cn } from '../ui/cn';
@@ -117,6 +118,37 @@ export function EventList({ className }: { className?: string }) {
           onChange={setLiveWindow}
         />
       </div>
+
+      {failed && events.length > 0 && (
+        // A reload while the agencies are unreachable still paints the last data this
+        // browser saw; say so plainly, with when it is from.
+        <div
+          role="status"
+          className="mx-3 mb-2 flex items-center gap-3 rounded-lg bg-surface-raised px-3 py-2 text-xs shadow-[inset_0_0_0_1px_var(--color-line)]"
+        >
+          <span className="min-w-0 flex-1 text-ink-2">
+            <span className="font-medium text-ink">Live data is unavailable.</span> Showing what you
+            last saw, from{' '}
+            {relativeTime(
+              quakes.data?.meta.fetchedAt ??
+                live.data?.meta.fetchedAt ??
+                new Date(now).toISOString(),
+              now,
+            )}
+            .
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void quakes.refetch();
+              void live.refetch();
+            }}
+            className="duration-fast shrink-0 rounded-md px-2 py-1 font-medium text-ink transition-colors hover:bg-hover"
+          >
+            Try again
+          </button>
+        </div>
+      )}
 
       <div
         ref={scroller}

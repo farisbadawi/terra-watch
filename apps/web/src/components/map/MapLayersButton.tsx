@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { Fragment } from 'react';
 import {
+  OVERLAYS,
+  type OverlayId,
   WEATHER_LAYERS,
   type WeatherLayerDef,
   type WeatherLayerId,
@@ -27,6 +29,7 @@ import {
 import { useAppStore } from '../../state/store';
 import { cn } from '../ui/cn';
 import { Popover } from '../ui/Popover';
+import { Switch } from '../ui/Switch';
 import { Tooltip } from '../ui/Tooltip';
 
 const BASES = [
@@ -60,6 +63,12 @@ const ICONS: Record<WeatherLayerId, LucideIcon> = {
   'snow-depth': CloudSnow,
   'storm-reflectivity': RadioTower,
   'storm-velocity': Tornado,
+};
+
+const OVERLAY_ICONS: Record<OverlayId, LucideIcon> = {
+  clouds: Cloudy,
+  lightning: CloudLightning,
+  wind: Wind,
 };
 
 const GROUPS: Array<{ title: string; match: (l: WeatherLayerDef) => boolean }> = [
@@ -118,6 +127,8 @@ export function MapLayersButton() {
   const setBase = useAppStore((s) => s.setMapBase);
   const weather = useAppStore((s) => s.weather);
   const setWeather = useAppStore((s) => s.setWeather);
+  const overlays = useAppStore((s) => s.overlays);
+  const toggleOverlay = useAppStore((s) => s.toggleOverlay);
   return (
     <Popover
       label="Map layers"
@@ -166,6 +177,39 @@ export function MapLayersButton() {
                 <span className="block text-xs text-ink-3">{b.hint}</span>
               </span>
             </button>
+          );
+        })}
+      </div>
+
+      <h2 className="eyebrow mt-5">Add to the map</h2>
+      <p className="mt-1 text-xs text-ink-3">Stack these with any weather layer below.</p>
+      <div className="mt-2 flex flex-col">
+        {(Object.keys(OVERLAYS) as OverlayId[]).map((id) => {
+          const Icon = OVERLAY_ICONS[id];
+          const on = overlays.includes(id);
+          return (
+            <label
+              key={id}
+              className="duration-fast flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-hover"
+            >
+              <span
+                className={cn(
+                  'flex size-8 shrink-0 items-center justify-center rounded-lg shadow-[inset_0_0_0_1px_var(--color-line)]',
+                  on ? 'bg-accent text-accent-ink' : 'bg-surface-raised text-ink-2',
+                )}
+              >
+                <Icon className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-ink">{OVERLAYS[id].label}</span>
+                <span className="block text-xs leading-snug text-ink-3">{OVERLAYS[id].hint}</span>
+              </span>
+              <Switch
+                checked={on}
+                onChange={() => toggleOverlay(id)}
+                label={`${OVERLAYS[id].label} on the map`}
+              />
+            </label>
           );
         })}
       </div>

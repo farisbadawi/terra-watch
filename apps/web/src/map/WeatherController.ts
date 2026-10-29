@@ -1,5 +1,4 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { smoothTileUrl } from './smoothTiles';
 import type { WeatherLayerDef } from './weatherCatalog';
 
 /** One frame of a weather layer: the time it shows and the tile key for each source. */
@@ -21,13 +20,19 @@ const absolute = (path: string) => (/^https?:/.test(path) ? path : `${location.o
 export class WeatherController {
   private built = new Set<number>();
   private current = -1;
+  /** The frame on screen, and the one waiting for its tiles. */
+  private visible = -1;
+  private pending = -1;
+  private giveUp = 0;
 
   constructor(
     private readonly map: MapLibreMap,
     readonly def: WeatherLayerDef,
     private readonly frames: WeatherFrame[],
     private readonly beforeId: () => string | undefined,
-  ) {}
+  ) {
+    map.on('sourcedata', this.onData);
+  }
 
   get frameCount() {
     return this.frames.length;
@@ -53,11 +58,7 @@ export class WeatherController {
       if (!this.map.getSource(id)) {
         this.map.addSource(id, {
           type: 'raster',
-          tiles: [
-            src.smooth
-              ? smoothTileUrl(`${API}/tiles/${src.tile}/${key}/{z}/{x}/{y}.png`, src.smooth)
-              : absolute(`${API}/tiles/${src.tile}/${key}/{z}/{x}/{y}.png`),
-          ],
+          tiles: [absolute(`${API}/tiles/${src.tile}/${key}/{z}/{x}/{y}.png`)],
           tileSize: 256,
           maxzoom: src.maxZoom,
           ...(src.bounds ? { bounds: src.bounds } : {}),
@@ -83,12 +84,41 @@ export class WeatherController {
     this.built.add(index);
   }
 
-  /** Shows a frame, and quietly builds the next one so playback stays smooth. */
+  /**
+   * Shows a frame. Every frame of the loop is built (and starts loading) at
+   * once, and the picture only changes when the frame asked for has loaded:
+   * until then the frame on screen stays, so nothing blinks out or pops in
+   * piece by piece. A frame that takes too long is shown anyway.
+   */
   show(index: number) {
     if (!this.frames.length) return;
     const i = Math.max(0, Math.min(this.frames.length - 1, index));
     this.build(i);
-    this.build((i + 1) % this.frames.length);
+    for (let k = 0; k < this.frames.length; k++) this.build(k);
+    this.current = i;
+    this.pending = i;
+    if (this.visible < 0 || this.loaded(i)) this.reveal(i);
+    else {
+      window.clearTimeout(this.giveUp);
+      this.giveUp = window.setTimeout(() => this.pending === i && this.reveal(i), 4000);
+    }
+  }
+
+  private loaded(index: number): boolean {
+    return this.def.sources.every((src) => {
+      const id = this.sourceId(index, src.tile);
+      return !this.map.getSource(id) || this.map.isSourceLoaded(id);
+    });
+  }
+
+  private readonly onData = () => {
+    if (this.pending >= 0 && this.pending !== this.visible && this.loaded(this.pending)) {
+      this.reveal(this.pending);
+    }
+  };
+
+  private reveal(i: number) {
+    window.clearTimeout(this.giveUp);
     for (const built of this.built) {
       for (const src of this.def.sources) {
         const id = this.sourceId(built, src.tile);
@@ -96,16 +126,19 @@ export class WeatherController {
           this.map.setPaintProperty(id, 'raster-opacity', built === i ? this.def.opacity : 0);
       }
     }
-    this.current = i;
+    this.visible = i;
   }
 
   /** After a style change every layer is gone; build the current frame again. */
   reinstall() {
     this.built.clear();
+    this.visible = -1;
     if (this.current >= 0) this.show(this.current);
   }
 
   destroy() {
+    this.map.off('sourcedata', this.onData);
+    window.clearTimeout(this.giveUp);
     for (const built of this.built) {
       for (const src of this.def.sources) {
         const id = this.sourceId(built, src.tile);
@@ -132,15 +165,14 @@ export function alignFrames(
   return masterFrames.map((mf) => {
     const t = Date.parse(mf.time);
     const keys: Record<string, string> = { [master]: mf.key };
-    for (const src of def.sources) {
-      if (src.tile === master) continue;
-      const candidates = (bySource[src.tile] ?? []).filter(
-        (f) =>
-          Date.parse(f.time) <= t + 5 * 60_000 && t - Date.parse(f.time) <= toleranceMin * 60_000,
+    const pick = (tile: string, toleranceMs: number) => {
+      const candidates = (bySource[tile] ?? []).filter(
+        (f) => Date.parse(f.time) <= t + 5 * 60_000 && t - Date.parse(f.time) <= toleranceMs,
       );
       const best = candidates.at(-1);
-      if (best) keys[src.tile] = best.key;
-    }
+      if (best) keys[tile] = best.key;
+    };
+    for (const src of def.sources) if (src.tile !== master) pick(src.tile, toleranceMin * 60_000);
     return { time: mf.time, keys };
   });
 }

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   isAlert,
@@ -6,6 +6,7 @@ import {
   type AreaGeometry,
   type FiresResponse,
   type HazardEvent,
+  liveEventsResponseSchema,
   type LiveEventsResponse,
   type LiveWindow,
   type MesoscaleResponse,
@@ -58,6 +59,30 @@ interface SourceResult<T> {
   value: T;
   fetchedAt: Date;
   stale: boolean;
+}
+
+/**
+ * The live response, kept whole: served at once and rebuilt in the background,
+ * so a page load never waits on the slowest agency. Kept for a day if every
+ * agency fails, and on disk between restarts.
+ */
+const LIVE_POLICY: CachePolicy = {
+  ttlMs: 60_000,
+  staleWhileRevalidateMs: 10 * 60_000,
+  maxStaleMs: 24 * 3_600_000,
+};
+
+/** How long one agency may hold up building the response; it keeps loading for next time. */
+const SOURCE_DEADLINE_MS = 6_000;
+const TRACK_DEADLINE_MS = 4_000;
+
+/** The promise's value, or a rejection after `ms`. The work itself carries on and fills the cache. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Still loading after ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 /** Runs `tasks` with at most `limit` in flight. */
@@ -124,8 +149,9 @@ export function createLiveSources({ http, cache, health, now = Date.now, cacheDi
     await pool(cyclones, 3, async (f) => {
       const geoUrl = f.properties.url.geometry;
       if (!geoUrl) return;
-      const g = await get('gdacs', geoUrl, policy(30), async () =>
-        parseCycloneGeometry(await http.json(geoUrl)),
+      const g = await within(
+        get('gdacs', geoUrl, policy(30), async () => parseCycloneGeometry(await http.json(geoUrl))),
+        TRACK_DEADLINE_MS,
       );
       geometries.set(f.properties.eventid, g.value);
     });
@@ -252,16 +278,59 @@ export function createLiveSources({ http, cache, health, now = Date.now, cacheDi
   const inEffect = (e: AlertEvent, at: number) =>
     Date.parse(e.details.ends ?? e.details.expires) > at;
 
+  const snapshotFile = (window: LiveWindow) =>
+    cacheDir ? path.join(cacheDir, 'live', `${window}.json`) : null;
+
+  async function readSnapshot(window: LiveWindow) {
+    const file = snapshotFile(window);
+    if (!file) return;
+    try {
+      const body = liveEventsResponseSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+      cache.seed(`live-response:${window}`, body, Date.parse(body.meta.fetchedAt));
+    } catch {
+      // No snapshot yet, or an unreadable one: build from scratch.
+    }
+  }
+
+  async function writeSnapshot(window: LiveWindow, body: LiveEventsResponse) {
+    const file = snapshotFile(window);
+    if (!file) return;
+    try {
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(`${file}.tmp`, JSON.stringify(body));
+      await rename(`${file}.tmp`, file);
+    } catch {
+      // A failed snapshot only costs speed after the next restart.
+    }
+  }
+
+  /** Every live event for a window: served from the kept response, rebuilt behind it. */
   async function live(window: LiveWindow): Promise<LiveEventsResponse> {
+    const key = `live-response:${window}`;
+    if (!cache.has(key)) await readSnapshot(window);
+    const kept = await cache.get(key, LIVE_POLICY, async () => {
+      const body = await assemble(window);
+      void writeSnapshot(window, body);
+      return body;
+    });
+    const t = now();
+    // Checked when served, not when built: a kept copy must never show a warning that has ended.
+    return {
+      ...kept.value,
+      events: kept.value.events.filter((e) => !isAlert(e) || inEffect(e, t)),
+    };
+  }
+
+  async function assemble(window: LiveWindow): Promise<LiveEventsResponse> {
     const [nhcR, eonetR, nwsR, reportsR] = await Promise.allSettled([
-      nhc(),
-      eonet(window),
-      nws(),
-      stormReports(window),
+      within(nhc(), SOURCE_DEADLINE_MS),
+      within(eonet(window), SOURCE_DEADLINE_MS),
+      within(nws(), SOURCE_DEADLINE_MS),
+      within(stormReports(window), SOURCE_DEADLINE_MS),
     ]);
     const nhcEvents = nhcR.status === 'fulfilled' ? nhcR.value.value : [];
     const nhcNames = new Set(nhcEvents.filter(isCyclone).map((e) => e.details.name.toLowerCase()));
-    const gdacsR = await gdacs(window, nhcNames, nhcEvents).then(
+    const gdacsR = await within(gdacs(window, nhcNames, nhcEvents), SOURCE_DEADLINE_MS).then(
       (value) => ({ status: 'fulfilled' as const, value }),
       (reason: unknown) => ({ status: 'rejected' as const, reason }),
     );

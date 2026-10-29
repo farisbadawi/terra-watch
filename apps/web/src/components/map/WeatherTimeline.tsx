@@ -1,4 +1,4 @@
-import { ChevronDown, GraduationCap, LocateFixed, Pause, Play, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, GraduationCap, LocateFixed, Pause, Play } from 'lucide-react';
 import { useEffect } from 'react';
 import { defaultFrame, useActiveWeather, useLayerFrames, useRadarSites } from '../../data/queries';
 import { learnModule } from '../../learn/registry';
@@ -41,6 +41,8 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
   const setPlaying = useAppStore((s) => s.setWeatherPlaying);
   const pro = useAppStore((s) => s.mode === 'meteorologist');
   const frames = useLayerFrames(bound);
+  const collapsed = useAppStore((s) => s.weatherBarCollapsed);
+  const setCollapsed = useAppStore((s) => s.setWeatherBarCollapsed);
   const openLearn = useAppStore((s) => s.openLearn);
   const setWeather = useAppStore((s) => s.setWeather);
   const radarLesson = learnModule('radar');
@@ -66,6 +68,44 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
   const current = frames[index];
   const daily = def.timeline === 'daily';
   const forecast = def.timeline === 'forecast';
+  const when = current
+    ? forecast
+      ? forecastTime(current.time)
+      : fmtTime(current.time, daily)
+    : null;
+
+  if (collapsed) {
+    // A small pill: the layer keeps playing on the map, one click brings the bar back.
+    return (
+      <div
+        className={cn(
+          'glass pointer-events-auto flex items-center gap-1 rounded-full p-1',
+          className,
+        )}
+      >
+        <button
+          type="button"
+          aria-label={playing ? 'Pause' : 'Play'}
+          disabled={frames.length < 2}
+          onClick={() => setPlaying(!playing)}
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink transition-transform active:scale-95 disabled:opacity-40"
+        >
+          {playing ? <Pause className="size-3.5" /> : <Play className="ml-0.5 size-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          aria-label={`Show the ${def.label.toLowerCase()} timeline`}
+          className="duration-fast flex items-center gap-2 rounded-full py-1.5 pr-2.5 pl-2 text-sm transition-colors hover:bg-hover"
+        >
+          <span className="font-semibold text-ink">{def.label}</span>
+          {when && <span className="num text-xs text-ink-2">{when}</span>}
+          <ChevronUp className="size-4 text-ink-3" aria-hidden />
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -111,13 +151,13 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
                 ) : null}
               </span>
               <IconButton
-                label={`Turn off ${def.label.toLowerCase()}`}
-                onClick={() => setWeather(null)}
+                label="Collapse"
+                onClick={() => setCollapsed(true)}
                 size="sm"
                 tooltipSide="top"
                 className="-my-1 -mr-1.5"
               >
-                <X className="size-4" />
+                <ChevronDown className="size-4" />
               </IconButton>
             </span>
           </div>
@@ -139,26 +179,49 @@ export function WeatherTimeline({ className = '' }: { className?: string }) {
           />
         </div>
       </div>
-      {def.legend && (
-        <div className="flex items-center gap-2 pl-11 text-[11px] text-ink-3">
-          <span>{pro && def.legend.pro ? def.legend.pro.low : def.legend.low}</span>
-          <span
-            className="h-1.5 flex-1 rounded-full"
-            style={{ background: `linear-gradient(90deg, ${def.legend.stops.join(', ')})` }}
-            aria-hidden
-          />
-          <span>{pro && def.legend.pro ? def.legend.pro.high : def.legend.high}</span>
-          {def.legend.alt && (
-            <>
-              <span className="ml-2">{def.legend.alt.label}</span>
+      {def.legend?.bands ? (
+        // Several kinds in one layer (rain, snow, hail): one small ramp each, light to heavy.
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-11 text-[11px] text-ink-3">
+          {def.legend.bands.map((band) => (
+            <span key={band.label} className="flex items-center gap-1.5">
+              <span className="font-medium text-ink-2">{band.label}</span>
               <span
-                className="h-1.5 w-20 rounded-full"
-                style={{ background: `linear-gradient(90deg, ${def.legend.alt.stops.join(', ')})` }}
+                className="h-1.5 w-16 rounded-full sm:w-20"
+                style={{ background: `linear-gradient(90deg, ${band.stops.join(', ')})` }}
                 aria-hidden
               />
-            </>
-          )}
+            </span>
+          ))}
+          <span className="ml-auto">
+            {pro && def.legend.pro
+              ? `${def.legend.pro.low} to ${def.legend.pro.high}`
+              : `${def.legend.low} to ${def.legend.high.toLowerCase()}`}
+          </span>
         </div>
+      ) : (
+        def.legend && (
+          <div className="flex items-center gap-2 pl-11 text-[11px] text-ink-3">
+            <span>{pro && def.legend.pro ? def.legend.pro.low : def.legend.low}</span>
+            <span
+              className="h-1.5 flex-1 rounded-full"
+              style={{ background: `linear-gradient(90deg, ${def.legend.stops.join(', ')})` }}
+              aria-hidden
+            />
+            <span>{pro && def.legend.pro ? def.legend.pro.high : def.legend.high}</span>
+            {def.legend.alt && (
+              <>
+                <span className="ml-2">{def.legend.alt.label}</span>
+                <span
+                  className="h-1.5 w-20 rounded-full"
+                  style={{
+                    background: `linear-gradient(90deg, ${def.legend.alt.stops.join(', ')})`,
+                  }}
+                  aria-hidden
+                />
+              </>
+            )}
+          </div>
+        )
       )}
       {def.legend?.note && <p className="pl-11 text-[11px] text-ink-3">{def.legend.note}</p>}
       {def.site && !site && (

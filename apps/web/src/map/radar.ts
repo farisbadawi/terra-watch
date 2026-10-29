@@ -84,9 +84,8 @@ export function siteLayerDef(def: WeatherLayerDef, site: RadarSite): WeatherLaye
     sources: [
       {
         tile: `nexrad-${site.id}-${def.site}`,
-        // Super resolution gates are 250 m; zoom 10 tiles hold them, the map smooths beyond.
+        // Super resolution gates are 250 m: zoom 10 tiles hold them (smoothed on the gateway).
         maxZoom: 10,
-        smooth: 1.2,
         bounds: [site.lon - lonDeg, site.lat - reachDeg, site.lon + lonDeg, site.lat + reachDeg],
       },
     ],

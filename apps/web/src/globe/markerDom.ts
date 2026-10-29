@@ -80,7 +80,8 @@ export function onTap(el: HTMLElement, onTapped: () => void) {
     if (down.button !== 0) return;
     const up = (e: PointerEvent) => {
       window.removeEventListener('pointerup', up, true);
-      if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) <= 5) onTapped();
+      // Generous on purpose: a trackpad click often moves a few pixels.
+      if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) <= 10) onTapped();
     };
     window.addEventListener('pointerup', up, true);
   });

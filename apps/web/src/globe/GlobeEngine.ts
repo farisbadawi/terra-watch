@@ -653,20 +653,26 @@ export class GlobeEngine {
     });
   }
 
-  flyToEvent(event: HazardEvent) {
+  /**
+   * Brings an event into view without surprises: the camera keeps its heading
+   * and tilt, and never zooms out. `go` (from the list or search) also zooms in
+   * to a sensible distance; `center` (a click on the marker) only recenters it.
+   */
+  flyToEvent(event: HazardEvent, mode: 'go' | 'center' = 'go') {
     const position =
       this.positionOf(event.id) ?? Cartesian3.fromDegrees(event.anchor[0], event.anchor[1], 0);
     const { camera } = this.widget.scene;
-    const current = camera.positionCartographic.height;
-    const target = rangeFor(event);
-    const range = isAlert(event) ? target : Math.min(target, Math.max(current * 0.9, 600_000));
+    const pitch = Math.min(CesiumMath.toRadians(-45), camera.pitch);
+    const currentRange = camera.positionCartographic.height / Math.sin(-pitch);
+    const range = mode === 'center' ? currentRange : Math.min(rangeFor(event), currentRange);
     const pose = framedPose(
       camera,
       position,
-      range,
-      CesiumMath.toRadians(-62),
+      Math.max(MIN_ZOOM_DISTANCE * 2, range),
+      pitch,
       this.insets,
       this.viewport(),
+      camera.heading,
     );
     flyToPose(camera, pose, {
       duration: flightDuration(camera.position, pose.destination),

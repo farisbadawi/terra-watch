@@ -5,10 +5,19 @@ import {
   capabilitiesUrl,
   IEM_OFFSETS,
   IEM_TMS,
+  tileBbox,
   tileLayer,
   upstreamUrl,
+  wmsUrl,
+  type PrecipLayer,
   type TileLayer,
+  type WmsLayer,
 } from './catalog';
+import { blur, clearArea, cloudsOnly, decodePng, paintPrecip, slice } from './raster';
+
+/** Smoothed layers are rendered in blocks of up to 4 x 4 tiles, with a margin for the blur. */
+const BLOCK = 4;
+const MARGIN = 16;
 
 export interface Frame {
   /** ISO time the frame shows. */
@@ -46,6 +55,8 @@ export function createTileSource({
 }: TileSourceDeps) {
   const tiles = new Map<string, { body: Buffer; type: string; expires: number }>();
   const inflight = new Map<string, Promise<{ body: Buffer; type: string }>>();
+  const blocks = new Map<string, Promise<void>>();
+  const slots = semaphore(4);
   let bytes = 0;
 
   const remember = (url: string, body: Buffer, type: string, ttl: number) => {
@@ -77,6 +88,9 @@ export function createTileSource({
     if (!layer) throw new TileError(404, 'Unknown layer');
     if (z < 0 || z > layer.maxZoom || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z)
       throw new TileError(400, 'Tile out of range');
+    if (layer.kind === 'precip' || (layer.kind === 'wms' && layer.smooth)) {
+      return blockTile(layer, key, z, x, y);
+    }
     const url = upstreamUrl(layer, key, z, x, y);
     const hit = tiles.get(url);
     if (hit && hit.expires > now()) return { body: hit.body, type: hit.type, ttl: layer.ttl };
@@ -96,17 +110,145 @@ export function createTileSource({
     return { body, type, ttl: body === EMPTY_PNG ? 120 : layer.ttl };
   }
 
+  /** An image from upstream, decoded, or null when there is none (missing frame, outside coverage). */
+  /**
+   * A block image from upstream, decoded. Retried twice: a missing piece of
+   * radar reads as "no rain there", so a failure must not pass quietly. At
+   * most four block requests run at once, so NCEP is never flooded.
+   */
+  async function image(url: string) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await slots.take();
+      try {
+        const res = await fetch(url, {
+          headers: { 'User-Agent': userAgent, Accept: 'image/png' },
+          signal: AbortSignal.timeout(20_000),
+        });
+        const type = res.headers.get('content-type') ?? '';
+        if (res.ok && type.startsWith('image/')) {
+          const img = decodePng(Buffer.from(await res.arrayBuffer()));
+          if (img) return img;
+        }
+      } catch {
+        // Timed out or dropped: try again.
+      } finally {
+        slots.give();
+      }
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    }
+    throw new Error('Block unavailable');
+  }
+
+  /**
+   * One tile of a smoothed layer. Its whole block is fetched in one request
+   * per product (with a margin, so the blur meets the neighbors without
+   * seams), painted, blurred, cut, and cached tile by tile.
+   */
+  async function blockTile(
+    layer: PrecipLayer | WmsLayer,
+    key: string,
+    z: number,
+    x: number,
+    y: number,
+  ) {
+    const tileKey = `${layer.id}/${key}/${z}/${x}/${y}`;
+    let hit = tiles.get(tileKey);
+    if (!hit || hit.expires <= now()) {
+      const m = Math.min(BLOCK, 2 ** z);
+      const bx = x - (x % m);
+      const by = y - (y % m);
+      const blockKey = `${layer.id}/${key}/${z}/${bx}/${by}`;
+      let job = blocks.get(blockKey);
+      if (!job) {
+        job = renderBlock(layer, key, z, bx, by, m).finally(() => blocks.delete(blockKey));
+        blocks.set(blockKey, job);
+      }
+      await job;
+      hit = tiles.get(tileKey);
+    }
+    const body = hit?.body ?? EMPTY_PNG;
+    return { body, type: 'image/png', ttl: body === EMPTY_PNG ? 15 : layer.ttl };
+  }
+
+  async function renderBlock(
+    layer: PrecipLayer | WmsLayer,
+    key: string,
+    z: number,
+    bx: number,
+    by: number,
+    m: number,
+  ) {
+    const first = tileBbox(z, bx, by);
+    const last = tileBbox(z, bx + m - 1, by + m - 1);
+    const px = (first[2] - first[0]) / 256;
+    const box: [number, number, number, number] = [
+      first[0] - MARGIN * px,
+      last[1] - MARGIN * px,
+      last[2] + MARGIN * px,
+      first[3] + MARGIN * px,
+    ];
+    const size = m * 256 + MARGIN * 2;
+    let painted = null;
+    if (layer.kind === 'precip') {
+      const [refKey = '', typeKey = 'none'] = key.split('~');
+      const ref = tileLayer(layer.ref) as WmsLayer;
+      const type = tileLayer(layer.type) as WmsLayer;
+      const [refImg, typeImg] = await Promise.all([
+        image(wmsUrl(ref, refKey, box, size, size)).catch(() => null),
+        typeKey === 'none' ? null : image(wmsUrl(type, typeKey, box, size, size)).catch(() => null),
+      ]);
+      painted = refImg ? paintPrecip(refImg, typeImg) : null;
+    } else {
+      painted = await image(wmsUrl(layer, key, box, size, size)).catch(() => null);
+      if (painted && layer.except) painted = clearArea(painted, box, layer.except);
+      if (painted && layer.clouds) painted = cloudsOnly(painted);
+    }
+    const smooth = layer.smooth ?? 0;
+    const parts = painted
+      ? slice(smooth ? blur(painted, smooth) : painted, m, m, 256, MARGIN)
+      : new Array<null>(m * m).fill(null);
+    parts.forEach((body, i) => {
+      const tx = bx + (i % m);
+      const ty = by + Math.floor(i / m);
+      // A failed block is tried again within seconds; an empty area of a good one is simply empty.
+      remember(
+        `${layer.id}/${key}/${z}/${tx}/${ty}`,
+        body ?? EMPTY_PNG,
+        'image/png',
+        painted ? layer.ttl : 15,
+      );
+    });
+  }
+
   async function loadFrames(layer: TileLayer, count: number): Promise<Frame[]> {
+    if (layer.kind === 'precip') {
+      // Each reflectivity scan with the precipitation type from the same few minutes.
+      const [refs, types] = await Promise.all([
+        frames(layer.ref, count),
+        frames(layer.type, count + 6).catch(() => []),
+      ]);
+      return refs.map((r) => {
+        const t = Date.parse(r.time);
+        const match = types
+          .filter(
+            (f) => Date.parse(f.time) <= t + 5 * 60_000 && t - Date.parse(f.time) <= 10 * 60_000,
+          )
+          .at(-1);
+        return { time: r.time, key: `${r.key}~${match?.key ?? 'none'}` };
+      });
+    }
     if (layer.kind === 'iem') {
       const tms = JSON.parse(await text(IEM_TMS)) as {
         services?: Array<{ id: string; utc_valid?: string }>;
       };
       const valid = Date.parse(tms.services?.find((s) => s.id.includes('n0q'))?.utc_valid ?? '');
       if (!Number.isFinite(valid)) throw new Error('No radar valid time');
-      return IEM_OFFSETS.slice(-count).map((m) => ({
-        time: new Date(valid - m * 60_000).toISOString().replace('.000Z', 'Z'),
-        key: `m${String(m).padStart(2, '0')}m`,
-      }));
+      // Keyed by the scan's clock time, not "N minutes ago": a relative key changes
+      // meaning every five minutes, so neighboring tiles could come from different scans.
+      return IEM_OFFSETS.slice(-count).map((m) => {
+        const t = new Date(valid - m * 60_000);
+        return { time: t.toISOString().replace('.000Z', 'Z'), key: iemStamp(t) };
+      });
     }
     if (layer.kind === 'wms') {
       const times = capabilitiesTimes(await text(capabilitiesUrl(layer)), count);
@@ -139,6 +281,53 @@ export function createTileSource({
     return out;
   }
 
+  const warmed = new Set<string>();
+
+  /**
+   * Builds the national view of a smoothed layer ahead of time, so the map
+   * paints at once: every frame of the loop at zoom 4 (two blocks each), and
+   * the newest frame down to zoom 6. One block at a time, oldest work first.
+   */
+  async function prebuild(layer: PrecipLayer | WmsLayer, list: Frame[]) {
+    // Where and how deep: the US for precipitation, northern Canada for its radar, and the
+    // whole world (shallow) for clouds.
+    const [w, s, e, n] =
+      layer.kind === 'precip'
+        ? [-127, 22, -65, 52]
+        : layer.kind === 'wms' && layer.clouds
+          ? [-180, -70, 179.9, 75]
+          : [-141, 49, -52, 70];
+    const deep = layer.kind === 'wms' && layer.clouds ? [2, 3] : [3, 4, 5, 6];
+    const loopZoom = layer.kind === 'wms' && layer.clouds ? 3 : 4;
+    const jobs: Array<[string, number, number, number]> = [];
+    const blocksAt = (key: string, z: number) => {
+      const t = 2 ** z;
+      const tx = (lon: number) => Math.floor(((lon + 180) / 360) * t);
+      const ty = (lat: number) =>
+        Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * t);
+      const m = Math.min(BLOCK, t);
+      for (let y = ty(n) - (ty(n) % m); y <= ty(s); y += m)
+        for (let x = tx(w) - (tx(w) % m); x <= tx(e); x += m) jobs.push([key, z, x, y]);
+    };
+    // The frames the map's loop shows: twelve, every third scan for MRMS (one every
+    // 6 minutes or so), matching apps/web/src/map/weatherCatalog.ts.
+    const step = layer.kind === 'precip' ? 3 : 1;
+    const loop = [...list]
+      .reverse()
+      .filter((_, i) => i % step === 0)
+      .slice(0, 12);
+    const newest = loop[0];
+    if (newest) for (const z of deep) blocksAt(newest.key, z);
+    for (const f of loop.slice(1)) blocksAt(f.key, loopZoom);
+    for (const [key, z, x, y] of jobs) {
+      const id = `${layer.id}/${key}/${z}/${x}/${y}`;
+      if (warmed.has(id)) continue;
+      warmed.add(id);
+      if (warmed.size > 5000) warmed.delete(warmed.values().next().value!);
+      await blockTile(layer, key, z, x, y).catch(() => undefined);
+    }
+  }
+
   /** The newest frames of a layer, oldest first. Cached for a few minutes. */
   async function frames(layerId: string, count = 12): Promise<Frame[]> {
     const layer = tileLayer(layerId);
@@ -149,6 +338,9 @@ export function createTileSource({
       { ttlMs: ttl, staleWhileRevalidateMs: ttl, maxStaleMs: 6 * 3600_000 },
       () => loadFrames(layer, count),
     );
+    if (layer.kind === 'precip' || (layer.kind === 'wms' && layer.smooth && !layer.site)) {
+      void prebuild(layer, result.value);
+    }
     return result.value;
   }
 
@@ -204,3 +396,26 @@ export class TileError extends Error {
 }
 
 export type TileSource = ReturnType<typeof createTileSource>;
+
+/** "202610282255": the composite's valid time in the form IEM's archive tiles use. */
+export function iemStamp(t: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${t.getUTCFullYear()}${p(t.getUTCMonth() + 1)}${p(t.getUTCDate())}${p(t.getUTCHours())}${p(t.getUTCMinutes())}`;
+}
+
+/** At most `n` holders at once; the rest wait in order. */
+function semaphore(n: number) {
+  let free = n;
+  const waiting: Array<() => void> = [];
+  return {
+    take: () =>
+      free > 0
+        ? (free--, Promise.resolve())
+        : new Promise<void>((resolve) => waiting.push(resolve)),
+    give: () => {
+      const next = waiting.shift();
+      if (next) next();
+      else free++;
+    },
+  };
+}

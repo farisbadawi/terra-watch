@@ -32,7 +32,6 @@ import {
 } from './fields';
 import { WeatherController, type WeatherFrame } from './WeatherController';
 import { rangeRings, type RadarSite } from './radar';
-import { registerSmoothTiles } from './smoothTiles';
 import { WindParticles } from './WindParticles';
 import type { WeatherLayerDef } from './weatherCatalog';
 
@@ -129,6 +128,10 @@ export class MapEngine {
   private theme: 'dark' | 'light';
   private base: MapBase = 'streets';
   private weather: WeatherController | null = null;
+  /** Layers shown on top of (or under) the main weather layer: clouds, lightning. */
+  private overlays = new Map<string, WeatherController>();
+  /** Wind particles as an overlay, when the main layer is not wind itself. */
+  private overlayWind: WindParticles | null = null;
   private radar: { sites: RadarSite[]; selected: string | null } | null = null;
   private radarMarkers: maplibregl.Marker[] = [];
   private weatherFrame = -1;
@@ -144,7 +147,6 @@ export class MapEngine {
     private readonly options: MapEngineOptions,
   ) {
     this.theme = options.theme;
-    registerSmoothTiles();
     this.map = new maplibregl.Map({
       container,
       style: STYLES[options.theme],
@@ -162,7 +164,9 @@ export class MapEngine {
       this.installLayers();
       this.refreshAreas();
       this.weather?.reinstall();
+      for (const o of this.overlays.values()) o.reinstall();
       this.installField();
+      this.restack();
       this.installRadarRings();
       this.dimFires();
     });
@@ -334,8 +338,10 @@ export class MapEngine {
       def && frames.length
         ? new WeatherController(this.map, def, frames, () => this.weatherBefore())
         : null;
-    if (this.weather && this.styleReady)
+    if (this.weather && this.styleReady) {
       this.weather.show(this.weatherFrame < 0 ? frames.length - 1 : this.weatherFrame);
+      this.restack();
+    }
     this.dimFires();
   }
 
@@ -369,6 +375,7 @@ export class MapEngine {
     }
     this.field = { def, fields, canvas };
     this.installField();
+    this.restack();
     this.dimFires();
     const { u, v } = fields.grids;
     if (def.field === 'wind' && u && v) {
@@ -415,6 +422,61 @@ export class MapEngine {
     );
   }
 
+  /**
+   * Shows an overlay raster layer (clouds, lightning) at one frame, or removes
+   * it. Overlays follow the main layer's time; see MapView.
+   */
+  setOverlay(def: WeatherLayerDef, frames: WeatherFrame[] | null, frame: number) {
+    const current = this.overlays.get(def.id);
+    if (!frames?.length) {
+      current?.destroy();
+      this.overlays.delete(def.id);
+      return;
+    }
+    let ctl = current;
+    if (!ctl || ctl.lastTime !== (frames.at(-1)?.time ?? null)) {
+      current?.destroy();
+      ctl = new WeatherController(this.map, def, frames, () => this.weatherBefore());
+      this.overlays.set(def.id, ctl);
+    }
+    if (this.styleReady) {
+      ctl.show(frame < 0 ? frames.length - 1 : frame);
+      this.restack();
+    }
+  }
+
+  /** Wind particles over whatever else is on, from one GFS hour (or none). */
+  setOverlayWind(fields: FieldSet | null) {
+    const { u, v } = fields?.grids ?? {};
+    // The main wind layer already draws its own particles.
+    if (!u || !v || this.field?.def.field === 'wind') {
+      this.overlayWind?.destroy();
+      this.overlayWind = null;
+      return;
+    }
+    if (this.overlayWind) this.overlayWind.setWind(u, v);
+    else this.overlayWind = new WindParticles(this.map, u, v, this.reducedMotion);
+  }
+
+  /**
+   * Fixed stacking, bottom to top: clouds, the main layer (or model field),
+   * lightning, then our hazard areas and the map's labels.
+   */
+  private restack() {
+    if (!this.styleReady) return;
+    const before = this.weatherBefore();
+    const ids = this.map.getStyle().layers?.map((l) => l.id) ?? [];
+    const of = (prefix: string) => ids.filter((id) => id.startsWith(prefix));
+    const main = this.weather ? of(`wx-${this.weather.def.id}-`) : [];
+    const order = [
+      ...of('wx-clouds-'),
+      ...main,
+      ...(this.map.getLayer('wx-field') ? ['wx-field'] : []),
+      ...of('wx-lightning-'),
+    ];
+    for (const id of order) if (this.map.getLayer(id)) this.map.moveLayer(id, before);
+  }
+
   /** Weather draws under our hazard areas and the map's labels. */
   /** Satellite fire dots step back while a weather layer is on, so the weather reads. */
   private dimFires() {
@@ -445,13 +507,20 @@ export class MapEngine {
     this.placeLabels();
   }
 
-  flyToEvent(event: HazardEvent) {
-    const zoom = isAlert(event) ? 8 : isCyclone(event) ? 5 : Math.max(this.map.getZoom(), 6.5);
-    this.map.flyTo({
+  /**
+   * Brings an event into view, beside the open panels. Never zooms out: `go`
+   * (list or search) zooms in to a sensible level, `center` (a marker click)
+   * only slides it to the middle.
+   */
+  flyToEvent(event: HazardEvent, mode: 'go' | 'center' = 'go') {
+    const current = this.map.getZoom();
+    const target = isAlert(event) ? 8 : isCyclone(event) ? 5 : 6.5;
+    const zoom = mode === 'center' ? current : Math.max(current, target);
+    this.map.easeTo({
       center: event.anchor,
       zoom,
       padding: this.options.padding(),
-      duration: 1400,
+      duration: mode === 'center' ? 650 : 1200,
       essential: true,
     });
   }

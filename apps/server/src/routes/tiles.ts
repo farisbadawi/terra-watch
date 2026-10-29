@@ -5,7 +5,13 @@ import { TileError, type TileSource } from '../sources/tiles/source';
 
 const tileParams = z.object({
   layer: z.string().max(40),
-  key: z.string().regex(/^(\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?Z)?|m\d{2}m)$/),
+  // A date, an ISO time, an IEM offset or scan stamp, or two scan times joined by "~"
+  // (reflectivity and precipitation type), the second possibly "none".
+  key: z
+    .string()
+    .regex(
+      /^(\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?Z)?|m\d{2}m|\d{12}|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z~(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z|none))$/,
+    ),
   z: z.coerce.number().int().min(0).max(20),
   x: z.coerce.number().int().min(0),
   y: z.coerce.number().int().min(0),

@@ -32,9 +32,33 @@ export interface WmsLayer extends Base {
   layer: string;
   /** NEXRAD site (opengeo serves one workspace per radar). */
   site?: string;
+  /**
+   * Radar cells are painted as hard squares: the gateway renders 4 x 4 tile
+   * blocks, blurs them by this many pixels, and cuts them up (sources/tiles/raster.ts).
+   */
+  smooth?: number;
+  /** Cleared inside this area (west, south, east, north), where a better layer draws instead. */
+  except?: [number, number, number, number];
+  /** Infrared turned into white clouds on a clear background, to lay over other layers. */
+  clouds?: boolean;
 }
 
-export type TileLayer = GibsLayer | IemLayer | WmsLayer;
+/** Where NOAA MRMS has data: the US and southern Canada, built from both countries' radars. */
+export const MRMS_DOMAIN: [number, number, number, number] = [-130, 20, -60, 55];
+
+/**
+ * Precipitation the way weather apps show it: NOAA MRMS reflectivity read
+ * together with its precipitation type, painted as rain, snow, or hail, and
+ * smoothed. Keys join both scan times: `<reflectivity time>~<type time>`.
+ */
+export interface PrecipLayer extends Base {
+  kind: 'precip';
+  ref: string;
+  type: string;
+  smooth: number;
+}
+
+export type TileLayer = GibsLayer | IemLayer | WmsLayer | PrecipLayer;
 
 const DAY = 86_400;
 const gibs = (
@@ -76,9 +100,30 @@ export const TILE_LAYERS: Record<string, TileLayer> = Object.fromEntries(
     wms('iodc-ir', 'eumetview', 'msg_iodc:ir108', 7),
     // One seamless global infrared mosaic (GOES, Himawari, Meteosat), hourly.
     wms('clouds-global', 'nowcoast', 'satellite:global_longwave_imagery_mosaic', 8),
+    // The same mosaic as white clouds over a clear background, for stacking under radar.
+    {
+      ...wms('clouds-overlay', 'nowcoast', 'satellite:global_longwave_imagery_mosaic', 6),
+      smooth: 0.6,
+      clouds: true,
+    },
     // Radar and rain.
-    { id: 'radar-us', kind: 'iem', maxZoom: 10, ttl: 240 } satisfies IemLayer,
-    wms('radar-na', 'eccc', 'RADAR_1KM_RRAI', 10),
+    // Scan times never change, so a tile can be kept for a day.
+    { id: 'radar-us', kind: 'iem', maxZoom: 10, ttl: DAY } satisfies IemLayer,
+    // NOAA MRMS from NCEP (public domain): quality controlled reflectivity (birds and ground
+    // clutter removed) and the precipitation type at each spot, 1 km, every 2 minutes.
+    { ...wms('mrms-bref', 'nexrad', 'conus_bref_qcd', 8), site: 'conus' },
+    { ...wms('mrms-ptype', 'nexrad', 'conus_pcpn_typ', 8), site: 'conus' },
+    {
+      id: 'precip-us',
+      kind: 'precip',
+      ref: 'mrms-bref',
+      type: 'mrms-ptype',
+      maxZoom: 8,
+      smooth: 1.4,
+      ttl: DAY,
+    } satisfies PrecipLayer,
+    // Canada's network only where MRMS does not reach (the far north and Atlantic Canada).
+    { ...wms('radar-na', 'eccc', 'RADAR_1KM_RRAI', 7), smooth: 2, except: MRMS_DOMAIN },
     gibs('rain-global', 'IMERG_Precipitation_Rate_30min', 6, false, 14),
     // Lightning density.
     wms('lightning-americas', 'nowcoast', 'lightning_detection:ldn_lightning_strike_density', 9),
@@ -119,7 +164,8 @@ export function tileLayer(id: string): TileLayer | undefined {
     service: 'nexrad',
     site,
     layer: `${site}_${NEXRAD_PRODUCTS[m[2] as NexradProduct]}`,
-    maxZoom: 11,
+    maxZoom: 10,
+    smooth: 1.2,
     ttl: DAY,
   };
 }
@@ -163,16 +209,29 @@ export function upstreamUrl(
   x: number,
   y: number,
 ): string {
+  if (layer.kind === 'precip') throw new Error('Precipitation tiles are built from blocks');
   if (layer.kind === 'gibs') {
     return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer.layer}/default/${key}/${layer.matrixSet}/${z}/${y}/${x}.png`;
   }
   if (layer.kind === 'iem') {
-    const suffix = key && key !== 'm00m' ? `-${key}` : '';
-    return `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${suffix}/${z}/${x}/${y}.png`;
+    // A scan time ("202610282255") reads from IEM's archive; an old relative key still works.
+    const service = /^\d{12}$/.test(key)
+      ? `ridge::USCOMP-N0Q-${key}`
+      : `nexrad-n0q-900913${key && key !== 'm00m' ? `-${key}` : ''}`;
+    return `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/${service}/${z}/${x}/${y}.png`;
   }
-  const bbox = tileBbox(z, x, y)
-    .map((n) => n.toFixed(2))
-    .join(',');
+  return wmsUrl(layer, key, tileBbox(z, x, y), 256, 256);
+}
+
+/** A WMS GetMap for any area and size: one tile, or a whole block of them. */
+export function wmsUrl(
+  layer: WmsLayer,
+  key: string,
+  box: [number, number, number, number],
+  width: number,
+  height: number,
+): string {
+  const bbox = box.map((n) => n.toFixed(2)).join(',');
   const params = new URLSearchParams({
     SERVICE: 'WMS',
     VERSION: '1.3.0',
@@ -181,8 +240,8 @@ export function upstreamUrl(
     STYLES: '',
     CRS: 'EPSG:3857',
     BBOX: bbox,
-    WIDTH: '256',
-    HEIGHT: '256',
+    WIDTH: String(width),
+    HEIGHT: String(height),
     FORMAT: 'image/png',
     TRANSPARENT: 'true',
     TIME: key,

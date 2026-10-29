@@ -86,13 +86,13 @@ describe('weather tiles', () => {
     expect(keys).toEqual(['2026-10-27T00:30:00Z', '2026-10-27T00:40:00Z', '2026-10-27T00:50:00Z']);
   });
 
-  it('lists radar frames as offsets from the newest composite', async () => {
+  it('lists radar frames by scan time, so tiles of one frame always match', async () => {
     const app = await buildApp({ env, fetch: upstream().fetch, logger: false });
     const res = await app.inject('/api/weather/frames?layer=radar-us&count=3');
     expect((res.json() as { frames: unknown[] }).frames).toEqual([
-      { time: '2026-10-27T02:25:00Z', key: 'm10m' },
-      { time: '2026-10-27T02:30:00Z', key: 'm05m' },
-      { time: '2026-10-27T02:35:00Z', key: 'm00m' },
+      { time: '2026-10-27T02:25:00Z', key: '202610270225' },
+      { time: '2026-10-27T02:30:00Z', key: '202610270230' },
+      { time: '2026-10-27T02:35:00Z', key: '202610270235' },
     ]);
   });
 });

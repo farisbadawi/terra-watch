@@ -11,6 +11,7 @@ import { initialView } from '../../lib/region';
 import { useAppStore } from '../../state/store';
 import { HoverCard } from './HoverCard';
 import { useGlobeInsets } from './useGlobeInsets';
+import { revealGroup } from '../../lib/revealGroup';
 
 declare global {
   interface Window {
@@ -57,7 +58,7 @@ export function GlobeView() {
       engine = new GlobeEngine(el, {
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         theme: initialTheme,
-        onSelect: (id) => select(id, { fly: true }),
+        onSelect: (id) => select(id, { fly: 'center' }),
         onHover: setHover,
         onViewChange: setView,
         onInteract: () => useAppStore.getState().setGlobeTouched(),
@@ -131,7 +132,10 @@ export function GlobeView() {
     if (!flyNonce || useAppStore.getState().surface !== 'globe') return;
     const id = useAppStore.getState().selectedId;
     const event = id ? events.find((e) => e.id === id) : undefined;
-    if (event) engineRef.current?.flyToEvent(event);
+    if (event) {
+      revealGroup(event);
+      engineRef.current?.flyToEvent(event, useAppStore.getState().flyMode);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flyNonce]);
 

@@ -46,17 +46,17 @@ export async function buildApp({ env, fetch, now = Date.now, logger }: AppOption
   registerLiveRoutes(app, { live });
   registerWeatherRoutes(app, { gfs });
   registerStatusRoutes(app, { health });
-  registerTileRoutes(app, {
-    tiles: createTileSource({
-      fetch: fetch ?? globalThis.fetch,
-      cache,
-      userAgent: env.DATA_USER_AGENT,
-      now,
-    }),
+  const tiles = createTileSource({
+    fetch: fetch ?? globalThis.fetch,
+    cache,
+    userAgent: env.DATA_USER_AGENT,
+    now,
   });
+  registerTileRoutes(app, { tiles });
 
   app.decorate('warm', async () => {
-    await Promise.allSettled([live.warm(), gfs.warm()]);
+    // The radar's frame list also starts building its national view (sources/tiles/source.ts).
+    await Promise.allSettled([live.warm(), gfs.warm(), tiles.frames('precip-us', 42)]);
   });
   return app;
 }

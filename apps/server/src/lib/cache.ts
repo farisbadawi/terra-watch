@@ -33,6 +33,10 @@ export class SwrCache {
   private entries = new Map<string, Entry<unknown>>();
   private inflight = new Map<string, Promise<Entry<unknown>>>();
   private failing = new Set<string>();
+  /** Recent failures of keys with nothing cached: not retried on every request. */
+  private failures = new Map<string, { at: number; error: unknown }>();
+  /** How long a failed load with nothing cached is remembered before trying again. */
+  retryAfterMs = 60_000;
 
   constructor(
     private readonly maxEntries = 256,
@@ -41,6 +45,13 @@ export class SwrCache {
 
   has(key: string): boolean {
     return this.entries.has(key);
+  }
+
+  /** Puts a value fetched earlier (for example read back from disk) into the cache. */
+  seed<T>(key: string, value: T, fetchedAt: number) {
+    if (this.entries.has(key)) return;
+    this.entries.set(key, { value, fetchedAt });
+    this.evict();
   }
 
   async get<T>(key: string, policy: CachePolicy, load: () => Promise<T>): Promise<CacheResult<T>> {
@@ -59,6 +70,11 @@ export class SwrCache {
       return this.result(entry, true);
     }
 
+    // Nothing usable, and this failed moments ago: answer at once instead of waiting
+    // on the same timeout again. The next try happens after `retryAfterMs`.
+    const failed = this.failures.get(key);
+    if (!entry && failed && this.now() - failed.at < this.retryAfterMs) throw failed.error;
+
     try {
       return this.result(await this.refresh(key, load), false);
     } catch (error) {
@@ -76,11 +92,15 @@ export class SwrCache {
         this.entries.delete(key);
         this.entries.set(key, entry);
         this.failing.delete(key);
+        this.failures.delete(key);
         this.evict();
         return entry;
       })
       .catch((error: unknown) => {
         this.failing.add(key);
+        this.failures.set(key, { at: this.now(), error });
+        if (this.failures.size > this.maxEntries)
+          this.failures.delete(this.failures.keys().next().value!);
         throw error;
       })
       .finally(() => this.inflight.delete(key));

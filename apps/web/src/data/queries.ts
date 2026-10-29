@@ -1,4 +1,10 @@
-import { isEarthquake, type EarthquakeEvent, type HazardEvent } from '@terra/shared';
+import {
+  isEarthquake,
+  type EarthquakeEvent,
+  type EventsResponse,
+  type HazardEvent,
+  type LiveEventsResponse,
+} from '@terra/shared';
 import { keepPreviousData, QueryClient, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { decodeFields } from '../map/fields';
@@ -6,6 +12,7 @@ import { alignFrames } from '../map/WeatherController';
 import { siteLayerDef, type RadarSite } from '../map/radar';
 import { weatherLayer, type WeatherLayerDef } from '../map/weatherCatalog';
 import { useAppStore } from '../state/store';
+import { readSnapshot, writeSnapshot } from './snapshot';
 import {
   fetchEarthquakes,
   fetchEventDetail,
@@ -39,7 +46,15 @@ export function useEarthquakes() {
   const minMagnitude = useAppStore((s) => s.minMagnitude);
   return useQuery({
     queryKey: ['events', 'earthquake', liveWindow, minMagnitude],
-    queryFn: ({ signal }) => fetchEarthquakes(liveWindow, minMagnitude, signal),
+    queryFn: async ({ signal }) => {
+      const data = await fetchEarthquakes(liveWindow, minMagnitude, signal);
+      writeSnapshot(`quakes:${liveWindow}:${minMagnitude}`, data);
+      return data;
+    },
+    // Paint the last thing this browser saw at once, then refresh straight away.
+    initialData: () => readSnapshot<EventsResponse>(`quakes:${liveWindow}:${minMagnitude}`)?.data,
+    // Counted as stale, so it is refetched at once while it shows.
+    initialDataUpdatedAt: 0,
     refetchInterval: 60_000,
     staleTime: 30_000,
     // Keep showing the previous window while the next one loads: no flash, no layout shift.
@@ -57,7 +72,14 @@ export function useLiveEvents() {
   const liveWindow = useAppStore((s) => s.liveWindow);
   return useQuery({
     queryKey: ['events', 'live', liveWindow],
-    queryFn: ({ signal }) => fetchLiveEvents(liveWindow, signal),
+    queryFn: async ({ signal }) => {
+      const data = await fetchLiveEvents(liveWindow, signal);
+      writeSnapshot(`live:${liveWindow}`, data);
+      return data;
+    },
+    initialData: () => readSnapshot<LiveEventsResponse>(`live:${liveWindow}`)?.data,
+    // Counted as stale, so it is refetched at once while it shows.
+    initialDataUpdatedAt: 0,
     refetchInterval: 60_000,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -155,15 +177,19 @@ export function useWeatherFrames(def: WeatherLayerDef | null) {
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
       const layer = def!;
+      const step = layer.frameStep ?? 1;
+      const tiles = layer.sources.map((s) => s.tile);
       const results = await Promise.allSettled(
-        layer.sources.map((s) => fetchWeatherFrames(s.tile, layer.frames + 6, signal)),
+        tiles.map((t) => fetchWeatherFrames(t, layer.frames * step + 6, signal)),
       );
       const bySource: Record<string, Array<{ time: string; key: string }>> = {};
-      layer.sources.forEach((s, i) => {
+      tiles.forEach((t, i) => {
         const r = results[i];
-        if (r?.status === 'fulfilled') bySource[s.tile] = r.value.frames;
+        if (r?.status === 'fulfilled') bySource[t] = r.value.frames;
       });
-      return alignFrames(layer, bySource).slice(-layer.frames);
+      const aligned = alignFrames(layer, bySource);
+      // Every Nth frame counted back from the newest, so the loop always ends on now.
+      return aligned.filter((_, i) => (aligned.length - 1 - i) % step === 0).slice(-layer.frames);
     },
   });
 }

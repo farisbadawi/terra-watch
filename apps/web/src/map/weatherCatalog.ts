@@ -1,3 +1,5 @@
+import { HAIL_RAMP, legendStops, RAIN_RAMP, SNOW_RAMP } from '@terra/shared';
+
 /**
  * The weather layers on the map, as people see them. Each one is built from
  * one or more gateway tile layers (apps/server/src/sources/tiles/catalog.ts);
@@ -26,8 +28,6 @@ export interface WeatherSource {
   /** Gateway tile layer id. */
   tile: string;
   maxZoom: number;
-  /** Blur in tile pixels that melts the radar's square cells into smooth echoes (map/smoothTiles.ts). */
-  smooth?: number;
   /** West, south, east, north: where the source has data, so no empty tiles are requested elsewhere. */
   bounds?: [number, number, number, number];
 }
@@ -41,6 +41,8 @@ export interface WeatherLegend {
   pro?: { low: string; high: string };
   /** A short line under the legend, for colors outside the ramp. */
   note?: string;
+  /** Several labeled ramps side by side, such as rain, snow, and hail. */
+  bands?: Array<{ label: string; stops: string[] }>;
   /** A second ramp in the same layer, such as snow in a precipitation map. */
   alt?: { label: string; stops: string[] };
 }
@@ -61,29 +63,14 @@ export interface WeatherLayerDef {
   /** Bottom to top. */
   sources: WeatherSource[];
   frames: number;
+  /** Keep every Nth frame, for sources that update faster than a loop needs (MRMS every 2 min). */
+  frameStep?: number;
   /** "Frame time" or "valid time" wording for the timeline. */
   timeline: 'observed' | 'daily' | 'forecast';
   opacity: number;
   legend?: WeatherLegend;
   credit: string;
 }
-
-const NWS_REFLECTIVITY = [
-  '#04e9e7',
-  '#019ff4',
-  '#0300f4',
-  '#02fd02',
-  '#01c501',
-  '#008e00',
-  '#fdf802',
-  '#e5bc00',
-  '#fd9500',
-  '#fd0000',
-  '#d40000',
-  '#bc0000',
-  '#f800fd',
-  '#9854c6',
-];
 
 export const WEATHER_LAYERS: WeatherLayerDef[] = [
   {
@@ -152,25 +139,32 @@ export const WEATHER_LAYERS: WeatherLayerDef[] = [
   {
     id: 'radar',
     label: 'Radar',
-    hint: 'Rain and storms right now, every 5 minutes (US and Canada)',
+    hint: 'Rain, snow, and hail right now, every few minutes (US and Canada)',
     kind: 'raster',
     sources: [
-      // Requested only down to the data's own resolution (ECCC 1 km, IEM about 500 m) and
-      // smoothed (map/smoothTiles.ts). Canada's network fills in north of the border; US
-      // radars already reach about 230 km into southern Ontario and Quebec.
-      { tile: 'radar-na', maxZoom: 7, smooth: 2, bounds: [-141, 48.9, -52, 75] },
-      { tile: 'radar-us', maxZoom: 8, smooth: 1.8, bounds: [-130, 20, -60, 52] },
+      // Both are smoothed on the gateway and requested only down to the data's own
+      // resolution (1 km). In the US, NOAA MRMS reflectivity is read together with its
+      // precipitation type and painted as rain, snow, or hail. Canada's network fills in
+      // north of the border; US radars already reach about 230 km into Ontario and Quebec.
+      { tile: 'radar-na', maxZoom: 7, bounds: [-141, 48.9, -52, 75] },
+      { tile: 'precip-us', maxZoom: 8, bounds: [-127, 20, -65, 52] },
     ],
     frames: 12,
+    frameStep: 3,
     timeline: 'observed',
-    opacity: 0.85,
+    opacity: 0.9,
     legend: {
-      stops: NWS_REFLECTIVITY,
+      stops: legendStops(RAIN_RAMP),
       low: 'Light',
       high: 'Heavy',
-      pro: { low: '5 dBZ', high: '75 dBZ' },
+      pro: { low: '10 dBZ', high: '65 dBZ' },
+      bands: [
+        { label: 'Rain', stops: legendStops(RAIN_RAMP) },
+        { label: 'Snow', stops: legendStops(SNOW_RAMP) },
+        { label: 'Hail', stops: legendStops(HAIL_RAMP) },
+      ],
     },
-    credit: 'Iowa Environmental Mesonet (NWS NEXRAD), Environment and Climate Change Canada',
+    credit: 'NOAA MRMS (NWS radar network), Environment and Climate Change Canada',
   },
   {
     id: 'rain',
@@ -427,3 +421,38 @@ WEATHER_LAYERS.push(
 );
 
 export const weatherLayer = (id: string | null) => WEATHER_LAYERS.find((l) => l.id === id) ?? null;
+
+/**
+ * Layers that stack on top of the main one, the way weather apps combine
+ * them: clouds under the radar, lightning over it, wind particles on top.
+ * They follow the main layer's time when it has one.
+ */
+export type OverlayId = 'clouds' | 'lightning' | 'wind';
+
+export const OVERLAYS: Record<OverlayId, { label: string; hint: string; def: WeatherLayerDef }> = {
+  clouds: {
+    label: 'Clouds',
+    hint: 'White where there are clouds, hourly',
+    def: {
+      id: 'clouds',
+      label: 'Clouds',
+      hint: '',
+      kind: 'raster',
+      sources: [{ tile: 'clouds-overlay', maxZoom: 6 }],
+      frames: 8,
+      timeline: 'observed',
+      opacity: 0.85,
+      credit: 'NOAA NESDIS GMGSI via nowCOAST',
+    },
+  },
+  lightning: {
+    label: 'Lightning',
+    hint: 'Where lightning is striking',
+    def: { ...weatherLayer('lightning')!, opacity: 0.95 },
+  },
+  wind: {
+    label: 'Wind',
+    hint: 'Moving wind lines, from the forecast model',
+    def: weatherLayer('wind')!,
+  },
+};

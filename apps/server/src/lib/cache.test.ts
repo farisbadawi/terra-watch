@@ -54,6 +54,22 @@ describe('SwrCache', () => {
     });
   });
 
+  it('does not retry a load that just failed, then tries again later', async () => {
+    let now = 0;
+    const cache = new SwrCache(10, () => now);
+    let calls = 0;
+    const failing = () => {
+      calls++;
+      return Promise.reject(new Error('down'));
+    };
+    await expect(cache.get('k', policy, failing)).rejects.toThrow('down');
+    await expect(cache.get('k', policy, failing)).rejects.toThrow('down');
+    expect(calls).toBe(1);
+    now = cache.retryAfterMs + 1;
+    await expect(cache.get('k', policy, failing)).rejects.toThrow('down');
+    expect(calls).toBe(2);
+  });
+
   it('throws when the upstream fails and nothing usable is cached', async () => {
     let now = 0;
     const cache = new SwrCache(10, () => now);

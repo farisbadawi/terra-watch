@@ -1,6 +1,7 @@
 import type { HazardGroup, LiveWindow } from '@terra/shared';
 import type { LayerVisibility, ViewInfo } from '../globe/GlobeEngine';
 import { create } from 'zustand';
+import type { OverlayId } from '../map/weatherCatalog';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type Mode = 'explorer' | 'meteorologist';
@@ -72,6 +73,12 @@ interface AppState {
   setWeather: (id: string | null) => void;
   setWeatherFrame: (frame: number) => void;
   setWeatherPlaying: (playing: boolean) => void;
+  /** Layers stacked with the main one (clouds, lightning, wind). */
+  overlays: OverlayId[];
+  toggleOverlay: (id: OverlayId) => void;
+  /** The weather bar folded down to a small pill (the layer stays on). */
+  weatherBarCollapsed: boolean;
+  setWeatherBarCollapsed: (collapsed: boolean) => void;
   /** The radar a storm radar layer shows; `radarPinned` false means "follow the map". */
   radarSite: string | null;
   radarPinned: boolean;
@@ -81,7 +88,12 @@ interface AppState {
   setLiveWindow: (window: LiveWindow) => void;
   setMinMagnitude: (value: number) => void;
   setSortBy: (sort: SortKey) => void;
-  select: (id: string | null, options?: { fly?: boolean }) => void;
+  /**
+   * `fly: true` goes to the event at a sensible zoom (from the list or search);
+   * `fly: 'center'` only brings it to the middle (a click on its marker). Neither zooms out.
+   */
+  select: (id: string | null, options?: { fly?: boolean | 'center' }) => void;
+  flyMode: 'go' | 'center';
   highlight: (id: string | null) => void;
   setGlobeReady: () => void;
   setIntroDone: () => void;
@@ -170,6 +182,15 @@ export const useAppStore = create<AppState>()(
       setWeather: (weather) => set({ weather, weatherFrame: -1, weatherPlaying: false }),
       setWeatherFrame: (weatherFrame) => set({ weatherFrame }),
       setWeatherPlaying: (weatherPlaying) => set({ weatherPlaying }),
+      overlays: [],
+      toggleOverlay: (id) =>
+        set((s) => ({
+          overlays: s.overlays.includes(id)
+            ? s.overlays.filter((o) => o !== id)
+            : [...s.overlays, id],
+        })),
+      weatherBarCollapsed: false,
+      setWeatherBarCollapsed: (weatherBarCollapsed) => set({ weatherBarCollapsed }),
       radarSite: null,
       radarPinned: false,
       setRadarSite: (radarSite, radarPinned) =>
@@ -195,7 +216,9 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           selectedId,
           flyNonce: options?.fly && selectedId ? s.flyNonce + 1 : s.flyNonce,
+          flyMode: options?.fly === 'center' ? 'center' : 'go',
         })),
+      flyMode: 'go',
       highlight: (highlightedId) => set({ highlightedId }),
       setGlobeReady: () => set({ globeReady: true }),
       setIntroDone: () => set({ introDone: true }),
@@ -231,6 +254,8 @@ export const useAppStore = create<AppState>()(
         mapView: s.mapView,
         mapBase: s.mapBase,
         weather: s.weather,
+        weatherBarCollapsed: s.weatherBarCollapsed,
+        overlays: s.overlays,
       }),
       // Older saved preferences predate layers and the significance sort.
       migrate: (persisted) => ({

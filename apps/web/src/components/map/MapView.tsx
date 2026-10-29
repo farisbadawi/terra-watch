@@ -1,6 +1,6 @@
 import { isAlert, type HazardEvent } from '@terra/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchGfsHour } from '../../data/api';
 import {
@@ -21,10 +21,12 @@ import { mapController } from '../../globe/controller';
 import type { HoverInfo } from '../../globe/GlobeEngine';
 import { mapEngineRef, surfaceStyle } from '../../lib/switchSurface';
 import { MapEngine } from '../../map/MapEngine';
-import { weatherLayer } from '../../map/weatherCatalog';
+import { useNow } from '../../lib/hooks';
+import { OVERLAYS, weatherLayer } from '../../map/weatherCatalog';
 import { useAppStore } from '../../state/store';
 import { HoverCard } from '../globe/HoverCard';
 import { LAYOUT } from '../globe/useGlobeInsets';
+import { revealGroup } from '../../lib/revealGroup';
 
 declare global {
   interface Window {
@@ -66,6 +68,30 @@ export function MapView() {
   const fieldData = useGfsHour(isField ? meta.data?.run : undefined, hour);
   const queryClient = useQueryClient();
 
+  // Overlays follow the main layer's time: the newest frame at or before it.
+  const overlays = useAppStore((s) => s.overlays);
+  const mainTime = frames[frameIndex]?.time ?? null;
+  const cloudFrames = useWeatherFrames(
+    active && overlays.includes('clouds') ? OVERLAYS.clouds.def : null,
+  ).data;
+  const lightningFrames = useWeatherFrames(
+    active && overlays.includes('lightning') ? OVERLAYS.lightning.def : null,
+  ).data;
+  const windOn = active && overlays.includes('wind');
+  const windMeta = useGfsMeta(windOn);
+  const now = useNow(10 * 60_000);
+  const windHour = useMemo(() => {
+    const run = windMeta.data;
+    if (!run) return null;
+    const at = mainTime && weatherDef?.timeline === 'forecast' ? Date.parse(mainTime) : now;
+    const h = (at - Date.parse(run.run)) / 3_600_000;
+    return run.hours.reduce(
+      (best, x) => (Math.abs(x - h) < Math.abs(best - h) ? x : best),
+      run.hours[0] ?? 0,
+    );
+  }, [windMeta.data, mainTime, weatherDef?.timeline, now]);
+  const windData = useGfsHour(windOn ? windMeta.data?.run : undefined, windOn ? windHour : null);
+
   const sitesRef = useRef(radarSites);
   useEffect(() => {
     sitesRef.current = radarSites;
@@ -84,7 +110,7 @@ export function MapView() {
     const engine = new MapEngine(container.current, {
       theme: s.theme,
       view: s.mapView ?? { lat: 30, lon: -40, zoom: 2.2 },
-      onSelect: (id) => s.select(id, { fly: false }),
+      onSelect: (id) => s.select(id, { fly: id ? 'center' : false }),
       onHover: (info) =>
         setHover(
           info
@@ -132,6 +158,20 @@ export function MapView() {
 
   useEffect(() => engineRef.current?.setTheme(theme), [theme]);
   useEffect(() => engineRef.current?.setBase(mapBase), [mapBase]);
+  useEffect(() => {
+    for (const [id, list] of [
+      ['clouds', cloudFrames],
+      ['lightning', lightningFrames],
+    ] as const) {
+      const def = OVERLAYS[id].def;
+      const on = overlays.includes(id) && list?.length;
+      engineRef.current?.setOverlay(def, on ? list! : null, on ? frameAt(list!, mainTime) : -1);
+    }
+  }, [overlays, cloudFrames, lightningFrames, mainTime]);
+  useEffect(
+    () => engineRef.current?.setOverlayWind(windOn ? (windData.data ?? null) : null),
+    [windOn, windData.data, weatherDef],
+  );
   // Pick a radar as soon as a storm radar layer turns on (or the radar list arrives).
   useEffect(() => {
     const v = engineRef.current?.view();
@@ -188,7 +228,10 @@ export function MapView() {
     if (!flyNonce || !active) return;
     const id = useAppStore.getState().selectedId;
     const event = id ? events.find((e) => e.id === id) : undefined;
-    if (event) engineRef.current?.flyToEvent(event);
+    if (event) {
+      revealGroup(event);
+      engineRef.current?.flyToEvent(event, useAppStore.getState().flyMode);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flyNonce]);
 
@@ -211,4 +254,15 @@ export function MapView() {
       {active && <HoverCard hover={hovered ? hover : null} event={hovered} fires={null} />}
     </div>
   );
+}
+
+/** The newest frame at or before a time (or the newest of all when there is no time). */
+function frameAt(frames: ReadonlyArray<{ time: string }>, time: string | null): number {
+  if (!time) return frames.length - 1;
+  const t = Date.parse(time) + 2 * 60_000;
+  let at = -1;
+  frames.forEach((f, i) => {
+    if (Date.parse(f.time) <= t) at = i;
+  });
+  return at < 0 ? 0 : at;
 }
