@@ -1,9 +1,11 @@
 import type { AlertEvent } from '@terra/shared';
 import { Navigation } from 'lucide-react';
 import { useStormPath } from '../../../data/queries';
+import { clockTime, utcClock } from '../../../lib/format';
 import { useNow } from '../../../lib/hooks';
-import { heading } from '../../../lib/hazardFormat';
+import { heading, ktToKmh, ktToMph } from '../../../lib/hazardFormat';
 import { placeName } from '../../../lib/location';
+import { useAppStore } from '../../../state/store';
 import { Section } from './parts';
 
 /**
@@ -13,6 +15,7 @@ import { Section } from './parts';
  */
 export function StormPath({ event }: { event: AlertEvent }) {
   const now = useNow(30_000);
+  const pro = useAppStore((s) => s.mode === 'meteorologist');
   const m = event.details.motion;
   const ends = Date.parse(event.details.ends ?? event.details.expires);
   const lat = m?.lat ?? event.anchor[1];
@@ -28,7 +31,6 @@ export function StormPath({ event }: { event: AlertEvent }) {
   const towns = (path.data?.towns ?? [])
     .map((t) => ({ ...t, inMin: Math.round(t.etaMin - elapsed) }))
     .filter((t) => t.inMin > -5);
-  const mph = Math.round(m.speedKt * 1.150779);
 
   return (
     <Section title="In the path">
@@ -38,7 +40,8 @@ export function StormPath({ event }: { event: AlertEvent }) {
           style={{ transform: `rotate(${m.dirDeg - 45}deg)` }}
           aria-hidden
         />
-        Moving {heading(m.dirDeg)} at {mph} mph.
+        Moving {heading(m.dirDeg)} at {ktToKmh(m.speedKt)} km/h ({ktToMph(m.speedKt)} mph
+        {pro && `, ${Math.round(m.speedKt)} kt`}).
       </p>
       {path.isPending ? (
         <p className="mt-2 text-xs text-ink-3">Finding towns ahead of the storm.</p>
@@ -59,10 +62,9 @@ export function StormPath({ event }: { event: AlertEvent }) {
               <span className="num shrink-0 text-sm font-medium text-ink">
                 {t.inMin <= 0 ? 'Now' : `in ${t.inMin} min`}
                 <span className="ml-1.5 text-xs font-normal text-ink-3">
-                  {new Date(now + Math.max(0, t.inMin) * 60_000).toLocaleTimeString(undefined, {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
+                  {(pro ? utcClock : clockTime)(
+                    new Date(now + Math.max(0, t.inMin) * 60_000).toISOString(),
+                  )}
                 </span>
               </span>
             </li>

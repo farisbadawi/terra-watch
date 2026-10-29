@@ -1,17 +1,12 @@
 import type { CycloneEvent } from '@terra/shared';
-import { heading, ktToKmh, ktToMph, trackMotion } from '../../../lib/hazardFormat';
-import { relativeTime, utcTime } from '../../../lib/format';
+import { heading, ktToKmh, trackMotion } from '../../../lib/hazardFormat';
+import { friendlyDate, relativeTime, utcDate, utcTime } from '../../../lib/format';
 import { useNow } from '../../../lib/hooks';
 import { useAppStore } from '../../../state/store';
 import { ConceptChip } from '../../../learn/ConceptChip';
 import { IntensityChart } from './IntensityChart';
-import { DataRows, DetailShell, Fact, LearnLinks, Section, Tag } from './parts';
-
-const AGENCY: Record<string, string> = {
-  NHC: 'NOAA National Hurricane Center',
-  JTWC: 'Joint Typhoon Warning Center (via GDACS)',
-  NOAA: 'NOAA (via GDACS)',
-};
+import { DataRows, DetailShell, Fact, LearnLinks, Section, Stats, Tag } from './parts';
+import { agencyName, basinName, SOURCE_NAMES, windSub } from './text';
 
 export function CycloneDetail({ event, onClose }: { event: CycloneEvent; onClose: () => void }) {
   const mode = useAppStore((s) => s.mode);
@@ -21,12 +16,26 @@ export function CycloneDetail({ event, onClose }: { event: CycloneEvent; onClose
   const catLabel = cat > 0 ? `Category ${cat}` : d.classLabel;
   const movement = d.movement ?? trackMotion(d.pastTrack);
   const windPoints = [...d.pastTrack, ...d.forecast].filter((p) => p.windKt != null).length;
-  const sourceLabel =
+  const agency = agencyName(d.agency, false);
+  const base =
     event.source === 'nhc'
-      ? 'NOAA National Hurricane Center'
+      ? SOURCE_NAMES.nhc
       : event.source === 'gdacs'
-        ? 'GDACS'
-        : 'NASA EONET';
+        ? SOURCE_NAMES.gdacs
+        : SOURCE_NAMES.eonet;
+  const source = {
+    name: base.name,
+    full: event.source === 'nhc' || !agency ? base.full : `${base.full}, from ${agency} data`,
+    linkLabel:
+      event.source === 'nhc'
+        ? 'NHC graphics'
+        : event.source === 'gdacs'
+          ? 'GDACS report'
+          : /jtwc/i.test(event.sourceUrl)
+            ? 'JTWC warning'
+            : 'Original report',
+  };
+  const plainAgency = pro ? d.agency : agencyName(d.agency, true);
 
   return (
     <DetailShell
@@ -34,41 +43,31 @@ export function CycloneDetail({ event, onClose }: { event: CycloneEvent; onClose
       onClose={onClose}
       kicker={d.classLabel}
       when={<CycloneWhen event={event} />}
-      source={{
-        label: sourceLabel,
-        linkLabel: event.source === 'nhc' ? 'NHC graphics' : 'Event report',
-      }}
+      source={source}
       hero={
-        <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3">
-          <div>
-            <p className="label">Sustained wind</p>
-            <p className="mt-1 flex items-baseline gap-1.5">
-              <span className="num text-hero font-semibold tracking-tightest text-ink">
-                {d.windKt == null ? '?' : pro ? d.windKt : ktToKmh(d.windKt)}
-              </span>
-              <span className="num text-sm text-ink-3">{pro ? 'kt' : 'km/h'}</span>
-            </p>
-            {d.windKt != null && (
-              <p className="num mt-0.5 text-xs text-ink-3">
-                {pro
-                  ? `${ktToKmh(d.windKt)} km/h · ${ktToMph(d.windKt)} mph`
-                  : `${ktToMph(d.windKt)} mph · ${d.windKt} kt`}
-              </p>
-            )}
-          </div>
-          <div className="pb-1">
-            <p className="label">Strength</p>
-            <p className="mt-1 text-xl font-semibold tracking-tight text-ink">
-              <ConceptChip
-                concept="saffir-simpson"
-                focus={cat > 0 ? String(cat) : d.classification === 'TD' ? 'TD' : 'TS'}
-                question={`What does ${catLabel.toLowerCase()} mean?`}
-              >
-                {catLabel}
-              </ConceptChip>
-            </p>
-          </div>
-        </div>
+        <Stats
+          items={[
+            {
+              label: 'Sustained wind',
+              value: d.windKt == null ? '?' : ktToKmh(d.windKt),
+              unit: 'km/h',
+              sub: d.windKt != null ? windSub(d.windKt, pro) : undefined,
+            },
+            {
+              label: 'Strength',
+              size: 'xl',
+              value: (
+                <ConceptChip
+                  concept="saffir-simpson"
+                  focus={cat > 0 ? String(cat) : d.classification === 'TD' ? 'TD' : 'TS'}
+                  question={`What does ${catLabel.toLowerCase()} mean?`}
+                >
+                  {catLabel}
+                </ConceptChip>
+              ),
+            },
+          ]}
+        />
       }
     >
       <div className="mt-4 flex flex-wrap gap-2">
@@ -81,8 +80,12 @@ export function CycloneDetail({ event, onClose }: { event: CycloneEvent; onClose
             GDACS {d.gdacsAlert} alert
           </Tag>
         )}
-        {d.basin && <Tag>{d.basin} basin</Tag>}
-        <Tag>{d.agency}</Tag>
+        {d.basin && <Tag>{pro ? `${d.basin} basin` : basinName(d.basin)}</Tag>}
+        {plainAgency && (
+          <Tag>
+            <span title={pro ? (agency ?? undefined) : undefined}>{plainAgency}</span>
+          </Tag>
+        )}
       </div>
 
       {(d.pressureMb != null || movement) && (
@@ -91,20 +94,24 @@ export function CycloneDetail({ event, onClose }: { event: CycloneEvent; onClose
             <Fact
               label="Moving"
               value={heading(movement.dirDeg)}
-              hint={
-                pro
-                  ? `${Math.round(movement.speedKt)} kt`
-                  : `${Math.round(movement.speedKt * 1.852)} km/h`
-              }
+              hint={`${ktToKmh(movement.speedKt)} km/h`}
+              sub={windSub(movement.speedKt, pro)}
             />
           )}
-          {d.pressureMb != null && <Fact label="Pressure" value={d.pressureMb} hint="mb" />}
+          {d.pressureMb != null && (
+            <Fact
+              label="Pressure"
+              value={d.pressureMb}
+              hint="mb"
+              sub={pro ? `${(d.pressureMb * 0.02953).toFixed(2)} inHg` : 'Lower means stronger'}
+            />
+          )}
         </div>
       )}
 
       {windPoints >= 2 && (
         <Section title="Intensity">
-          <IntensityChart past={d.pastTrack} forecast={d.forecast} units={pro ? 'kt' : 'kmh'} />
+          <IntensityChart past={d.pastTrack} forecast={d.forecast} pro={pro} />
         </Section>
       )}
 
@@ -129,14 +136,13 @@ export function CycloneDetail({ event, onClose }: { event: CycloneEvent; onClose
         <Section title="Forecast">
           <DataRows
             rows={d.forecast.map((p) => [
-              utcTime(p.time, false),
-              `${p.windKt ?? '?'} kt${p.stage ? ` · ${p.stage}` : ''}`,
+              `${utcTime(p.time, false)}${p.stage ? ` · ${p.stage}` : ''}`,
+              p.windKt != null ? `${ktToKmh(p.windKt)} km/h · ${windSub(p.windKt, true)}` : 'n/a',
             ])}
           />
           {d.advisory && (
             <p className="mt-2 text-xs text-ink-3">
-              Advisory {d.advisory.number}, issued {utcTime(d.advisory.issued, false)}.{' '}
-              {AGENCY[d.agency] ?? d.agency}.
+              Advisory {d.advisory.number}, issued {utcTime(d.advisory.issued, false)}. {agency}.
             </p>
           )}
         </Section>
@@ -166,14 +172,11 @@ function CycloneWhen({ event }: { event: CycloneEvent }) {
     event.details.advisory?.issued,
   ].filter((t): t is string => !!t);
   const last = fixes.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a), event.startTime);
-  const formed = new Date(event.startTime).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-  });
   return (
     <>
       Position {relativeTime(last, now)}
-      {pro && <> ({utcTime(last, false)})</>} · formed {formed}
+      {pro && <> ({utcTime(last, false)})</>} · formed{'\u00a0'}
+      {pro ? utcDate(event.startTime) : friendlyDate(event.startTime, now)}
     </>
   );
 }

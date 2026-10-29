@@ -28,6 +28,48 @@ const localFmt = new Intl.DateTimeFormat(undefined, {
 
 export const localTime = (iso: string) => localFmt.format(new Date(iso));
 
+const friendlyFmt = {
+  time: new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }),
+  timeYear: new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }),
+  date: new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }),
+  dateYear: new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+  clock: new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }),
+};
+
+const thisYear = (d: Date, now: number) => d.getFullYear() === new Date(now).getFullYear();
+
+/** "Oct 29, 8:55 AM" in the viewer's zone, with the year only when it is not this year. */
+export function friendlyTime(iso: string, now = Date.now()): string {
+  const d = new Date(iso);
+  return (thisYear(d, now) ? friendlyFmt.time : friendlyFmt.timeYear).format(d);
+}
+
+/** "Oct 18", or "Oct 18, 2025" when it is not this year. */
+export function friendlyDate(iso: string, now = Date.now()): string {
+  const d = new Date(iso);
+  return (thisYear(d, now) ? friendlyFmt.date : friendlyFmt.dateYear).format(d);
+}
+
+/** "8:55 AM" in the viewer's zone. */
+export const clockTime = (iso: string) => friendlyFmt.clock.format(new Date(iso));
+
+/** "2026-10-18", the UTC date. */
+export const utcDate = (iso: string) => new Date(iso).toISOString().slice(0, 10);
+
+/** "19:38 UTC", the UTC time of day. */
+export const utcClock = (iso: string) => `${new Date(iso).toISOString().slice(11, 16)} UTC`;
+
 /** "2026-10-26 19:38:04 UTC", the format professionals expect. */
 export function utcTime(iso: string, seconds = true): string {
   const d = new Date(iso);

@@ -6,7 +6,7 @@ import {
 import { BookOpen, Waves } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEventDetail } from '../../../data/queries';
-import { coordinate, depth, integer, magnitude, utcTime } from '../../../lib/format';
+import { coordinate, depth, depthValue, integer, magnitude, utcTime } from '../../../lib/format';
 import {
   FAULT_COPY,
   faultStyle,
@@ -19,10 +19,26 @@ import { useAppStore } from '../../../state/store';
 import { cn } from '../../ui/cn';
 import { Popover } from '../../ui/Popover';
 import { Skeleton } from '../../ui/Skeleton';
-import { DetailShell, Fact, LearnLinks, ProductLink, Section } from './parts';
+import { DetailShell, Fact, LearnLinks, ProductLink, Section, Stats } from './parts';
+import { keepTogether, SOURCE_NAMES } from './text';
+
+/** Magnitude types in words, for Explorer (Meteorologist mode shows the code). */
+const MAG_KIND: Record<string, string> = {
+  mww: 'Moment magnitude',
+  mwc: 'Moment magnitude',
+  mwb: 'Moment magnitude',
+  mwr: 'Moment magnitude',
+  mw: 'Moment magnitude',
+  mb: 'Body wave magnitude',
+  ms: 'Surface wave magnitude',
+  ml: 'Local magnitude',
+  md: 'Duration magnitude',
+  mh: 'Set by an analyst',
+};
 
 export function QuakeDetail({ event, onClose }: { event: EarthquakeEvent; onClose: () => void }) {
   const mode = useAppStore((s) => s.mode);
+  const pro = mode === 'meteorologist';
   const detail = useEventDetail(event.id);
   const extras = detail.data?.extras ?? null;
   const d = event.details;
@@ -32,24 +48,29 @@ export function QuakeDetail({ event, onClose }: { event: EarthquakeEvent; onClos
     <DetailShell
       event={event}
       onClose={onClose}
-      source={{ label: 'USGS Earthquake Hazards Program', linkLabel: 'View on USGS' }}
+      source={{ ...SOURCE_NAMES.usgs, linkLabel: 'View on USGS' }}
       place="water"
       hero={
-        <div className="mt-5 flex items-end gap-5">
-          <div>
-            <p className="label">Magnitude</p>
-            <p className="mt-1 flex items-baseline gap-1.5">
-              <span className="num text-hero font-semibold tracking-tightest text-ink">
-                {magnitude(event.magnitude)}
-              </span>
-              <span className="num text-sm text-ink-3">{event.magnitudeUnit}</span>
-            </p>
-          </div>
-          <div className="pb-1.5">
-            <p className="label">Depth</p>
-            <p className="num mt-1 text-xl font-medium text-ink">{depth(d.depthKm)}</p>
-          </div>
-        </div>
+        <Stats
+          items={[
+            {
+              label: 'Magnitude',
+              value: magnitude(event.magnitude),
+              unit:
+                pro && d.magType ? (
+                  <span title={magTypeDescription(d.magType)}>{d.magType}</span>
+                ) : undefined,
+              sub: pro ? undefined : MAG_KIND[d.magType?.toLowerCase() ?? ''],
+            },
+            {
+              label: 'Depth',
+              value: depthValue(d.depthKm),
+              unit: 'km',
+              size: 'xl',
+              sub: pro ? undefined : DEPTH_WORD[science.depthClass(d.depthKm)],
+            },
+          ]}
+        />
       }
     >
       {d.alert && <PagerBanner alert={d.alert} />}
@@ -82,6 +103,12 @@ export function QuakeDetail({ event, onClose }: { event: EarthquakeEvent; onClos
     </DetailShell>
   );
 }
+
+const DEPTH_WORD = {
+  shallow: 'Shallow',
+  intermediate: 'Intermediate depth',
+  deep: 'Deep',
+} as const;
 
 function PagerBanner({ alert }: { alert: NonNullable<EarthquakeEvent['details']['alert']> }) {
   const copy = PAGER_COPY[alert];
@@ -157,8 +184,9 @@ function ExplorerBody({
     <>
       <Section title="What happened">
         <p>
-          A magnitude {magnitude(m)} earthquake struck {d.place ? placePhrase(d.place) : 'here'}, at
-          a depth of {depth(d.depthKm)}.
+          A magnitude {magnitude(m)} earthquake struck{' '}
+          {d.place ? keepTogether(placePhrase(d.place)) : 'here'}, at a depth of{' '}
+          {keepTogether(depth(d.depthKm))}.
           {d.felt
             ? ` ${integer(d.felt)} ${d.felt === 1 ? 'person' : 'people'} reported feeling it.`
             : ''}
