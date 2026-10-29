@@ -1,6 +1,7 @@
 import {
   alertSeverity,
   tidyDashes,
+  type AlertDetails,
   type AlertEvent,
   type AreaGeometry,
   type HazardType,
@@ -103,6 +104,45 @@ export function shortArea(areaDesc: string, max = 3): string {
   return `${parts.slice(0, max).join('; ')} and ${parts.length - max} more`;
 }
 
+/** Impact tags, sizes, and motion from an alert's parameters and text. */
+export function alertTags(f: NwsFeature) {
+  const p = f.properties;
+  const params = p.parameters;
+  const threatRaw = (
+    first(params, 'tornadoDamageThreat') ??
+    first(params, 'thunderstormDamageThreat') ??
+    first(params, 'flashFloodDamageThreat') ??
+    ''
+  ).toLowerCase();
+  const damageThreat: AlertDetails['damageThreat'] =
+    threatRaw === 'considerable' || threatRaw === 'destructive' || threatRaw === 'catastrophic'
+      ? threatRaw
+      : null;
+  const text =
+    `${p.headline ?? ''} ${p.description ?? ''} ${first(params, 'NWSheadline') ?? ''}`.toUpperCase();
+  const emergency =
+    damageThreat === 'catastrophic' || /TORNADO EMERGENCY|FLASH FLOOD EMERGENCY/.test(text);
+  const pds =
+    (p.event === 'Tornado Warning' && damageThreat === 'considerable') ||
+    /PARTICULARLY DANGEROUS SITUATION/.test(text);
+  const hail = Number(first(params, 'maxHailSize'));
+  const wind = Number.parseInt(first(params, 'maxWindGust') ?? '', 10);
+  return {
+    tornadoDetection: first(params, 'tornadoDetection'),
+    damageThreat,
+    pds,
+    emergency,
+    maxHailIn: Number.isFinite(hail) && hail > 0 ? hail : null,
+    maxWindMph: Number.isFinite(wind) && wind > 0 ? wind : null,
+    motion: parseMotion(first(params, 'eventMotionDescription')),
+    vtec: first(params, 'VTEC'),
+  };
+}
+
+/** The id without the OID prefix every NWS alert shares. */
+export const alertId = (f: NwsFeature) =>
+  f.properties.id.replace(/^urn:oid:2\.49\.0\.1\.840\.0\./, '');
+
 /**
  * Normalizes one NWS alert. `zoneGeometry` supplies an area for zone based
  * products (watches) that arrive without a polygon.
@@ -118,29 +158,10 @@ export function normalizeNwsAlert(
   if (!polygon) return null;
   const geometry = simplifyArea(polygon, 0.004, 4);
   const anchor = areaAnchor(geometry);
-
-  const params = p.parameters;
-  const threatRaw = (
-    first(params, 'tornadoDamageThreat') ??
-    first(params, 'thunderstormDamageThreat') ??
-    first(params, 'flashFloodDamageThreat') ??
-    ''
-  ).toLowerCase();
-  const damageThreat =
-    threatRaw === 'considerable' || threatRaw === 'destructive' || threatRaw === 'catastrophic'
-      ? threatRaw
-      : null;
-  const text =
-    `${p.headline ?? ''} ${p.description ?? ''} ${first(params, 'NWSheadline') ?? ''}`.toUpperCase();
-  const emergency =
-    damageThreat === 'catastrophic' || /TORNADO EMERGENCY|FLASH FLOOD EMERGENCY/.test(text);
-  const pds =
-    (p.event === 'Tornado Warning' && damageThreat === 'considerable') ||
-    /PARTICULARLY DANGEROUS SITUATION/.test(text);
-  const hail = Number(first(params, 'maxHailSize'));
-  const wind = Number.parseInt(first(params, 'maxWindGust') ?? '', 10);
+  const tags = alertTags(f);
+  const { damageThreat, pds, emergency } = tags;
   const alertType = p.event.endsWith('Watch') ? 'watch' : 'warning';
-  const sourceEventId = p.id.replace(/^urn:oid:2\.49\.0\.1\.840\.0\./, '');
+  const sourceEventId = alertId(f);
   const [lon, lat] = anchor;
 
   return {
@@ -173,14 +194,7 @@ export function normalizeNwsAlert(
       nwsSeverity: p.severity,
       certainty: p.certainty,
       urgency: p.urgency,
-      tornadoDetection: first(params, 'tornadoDetection'),
-      damageThreat,
-      pds,
-      emergency,
-      maxHailIn: Number.isFinite(hail) && hail > 0 ? hail : null,
-      maxWindMph: Number.isFinite(wind) && wind > 0 ? wind : null,
-      motion: parseMotion(first(params, 'eventMotionDescription')),
-      vtec: first(params, 'VTEC'),
+      ...tags,
     },
   };
 }

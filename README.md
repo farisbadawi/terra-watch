@@ -172,4 +172,5 @@ terra-watch/
 | `+`, `-`     | Zoom in or out                     |
 | `0`          | Back to your region                |
 | `T`          | Toggle light and dark theme        |
+| `S`          | Storm check: is a storm coming?    |
 | Arrows       | Rotate the globe when it has focus |

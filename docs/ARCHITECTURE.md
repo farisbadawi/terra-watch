@@ -76,7 +76,9 @@ Deep focus quakes (over 300 km) that PAGER rates green are capped at High. The m
   - `GET /api/events?hazard=earthquake&window=day|week|month&minMagnitude=n` and `GET /api/events/:id` (USGS)
   - `GET /api/events/live?window=` every other hazard, merged
   - `GET /api/fires` (FIRMS, binned to 0.25 degree cells for the planet) and `GET /api/fires?bbox=` (raw detections for the view, binned to 0.02 degrees above 40,000)
-  - `GET /api/outlooks/spc?day=1`, `GET /api/mesoscale`, `GET /api/geocode?q=`
+  - `GET /api/outlooks/spc?day=1..3`, `GET /api/mesoscale`, `GET /api/geocode?q=`
+  - `GET /api/stormcheck?lat=&lon=`: the SPC outlooks for Days 1 to 3 read at the point (point in polygon over the `nolyr` bands), the NWS alerts covering it, SPC discussions over or within 150 km, and warned storms within 250 km with an arrival time from their motion (`sources/stormcheck/`)
+  - `GET /api/weather/gfs/point?lat=&lon=`: the next 48 hours of GFS at a point, sampled bilinearly from the cached hours (`sources/gfs/point.ts`)
   - `GET /api/weather/gfs/meta` (`{ run, hours }`) and `GET /api/weather/gfs?hour=0..48` (NOAA GFS 1.0 degree 10 m wind, 2 m temperature, precipitation rate, and snow depth, as binary)
   - `GET /api/status`, `GET /api/health`
 - **Live merge** (`sources/live.ts`): NHC, EONET, NWS, and SPC reports are fetched in parallel, then GDACS (which needs NHC's storms to skip). A storm that NHC covers is dropped from GDACS (by name, or within 400 km) and from EONET (by name); fires, floods, and eruptions that GDACS and EONET both list are merged by distance. One failing agency never fails the response; each source's status rides along in `meta.sources`.

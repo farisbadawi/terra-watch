@@ -12,6 +12,7 @@ import { Toolbar } from '../chrome/Toolbar';
 import { DetailPanelContent } from '../events/DetailPanelContent';
 import { LAYOUT } from '../globe/useGlobeInsets';
 import { Sidebar } from '../sidebar/Sidebar';
+import { useStormCheck } from '../stormcheck/store';
 
 export function DesktopChrome() {
   const detailOpen = useAppStore((s) => s.selectedId != null);
@@ -19,7 +20,9 @@ export function DesktopChrome() {
   const weather = useAppStore((s) => s.weather);
   const reduced = usePrefersReducedMotion();
   const delay = (i: number) => (reduced ? 0 : intro.chromeDelay + i * intro.chromeStagger);
-  const right = detailOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : LAYOUT.gutter;
+  // The storm check panel takes the same slot as the event panel.
+  const stormOpen = useStormCheck((s) => s.open);
+  const right = detailOpen || stormOpen ? LAYOUT.detailWidth + LAYOUT.gutter * 2 : LAYOUT.gutter;
 
   return (
     <>

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Insets } from '../../globe/camera';
 import { useIsDesktop } from '../../lib/hooks';
 import { useAppStore } from '../../state/store';
+import { useStormCheck } from '../stormcheck/store';
 
 /** Space covered by floating panels, in CSS px, so camera flights frame events in the open area. */
 export const LAYOUT = {
@@ -14,7 +15,10 @@ export const LAYOUT = {
 
 export function useGlobeInsets(): Insets {
   const desktop = useIsDesktop();
-  const detailOpen = useAppStore((s) => s.selectedId != null);
+  // The storm check panel sits where the event panel does.
+  const eventOpen = useAppStore((s) => s.selectedId != null);
+  const stormOpen = useStormCheck((s) => s.open);
+  const detailOpen = eventOpen || stormOpen;
   return useMemo(() => {
     if (!desktop) {
       const sheet = Math.round(window.innerHeight * LAYOUT.mobileSheetPeek);
