@@ -85,16 +85,16 @@ export class WeatherController {
   }
 
   /**
-   * Shows a frame. Every frame of the loop is built (and starts loading) at
-   * once, and the picture only changes when the frame asked for has loaded:
+   * Shows a frame. The frame asked for loads first and the rest of the loop
+   * right after, and the picture only changes when the frame asked for has loaded:
    * until then the frame on screen stays, so nothing blinks out or pops in
    * piece by piece. A frame that takes too long is shown anyway.
    */
   show(index: number) {
     if (!this.frames.length) return;
     const i = Math.max(0, Math.min(this.frames.length - 1, index));
+    // The frame asked for loads first; the rest of the loop once it is on screen.
     this.build(i);
-    for (let k = 0; k < this.frames.length; k++) this.build(k);
     this.current = i;
     this.pending = i;
     if (this.visible < 0 || this.loaded(i)) this.reveal(i);
@@ -127,6 +127,7 @@ export class WeatherController {
       }
     }
     this.visible = i;
+    for (let k = 0; k < this.frames.length; k++) this.build(k);
   }
 
   /** After a style change every layer is gone; build the current frame again. */

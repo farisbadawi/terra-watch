@@ -297,7 +297,7 @@ export function createTileSource({
         : layer.kind === 'wms' && layer.clouds
           ? [-180, -70, 179.9, 75]
           : [-141, 49, -52, 70];
-    const deep = layer.kind === 'wms' && layer.clouds ? [2, 3] : [3, 4, 5, 6];
+    const deep = layer.kind === 'wms' && layer.clouds ? [2, 3, 4] : [3, 4, 5, 6];
     const loopZoom = layer.kind === 'wms' && layer.clouds ? 3 : 4;
     const jobs: Array<[string, number, number, number]> = [];
     const blocksAt = (key: string, z: number) => {

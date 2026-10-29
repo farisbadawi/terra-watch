@@ -103,13 +103,14 @@ export function cloudsOnly(img: Rgba): Rgba {
   for (let i = 0; i < img.data.length; i += 4) {
     if (img.data[i + 3]! < 128) continue;
     const v = (img.data[i]! + img.data[i + 1]! + img.data[i + 2]!) / 3;
-    const t = Math.min(1, Math.max(0, (v - 105) / 120));
+    // Clear land reads about 40 to 70 and open water 100 to 130, so clouds start at 140.
+    const t = Math.min(1, Math.max(0, (v - 140) / 80));
     if (t <= 0) continue;
-    const shade = 215 + 40 * t;
+    const shade = 222 + 33 * t;
     data[i] = shade;
     data[i + 1] = shade;
-    data[i + 2] = Math.min(255, shade + 6);
-    data[i + 3] = Math.round(235 * Math.pow(t, 0.8));
+    data[i + 2] = Math.min(255, shade + 5);
+    data[i + 3] = Math.round(70 + 170 * Math.pow(t, 0.7));
   }
   return { ...img, data };
 }
