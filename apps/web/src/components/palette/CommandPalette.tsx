@@ -10,6 +10,7 @@ import {
   Sun,
   Activity,
   Clock,
+  CloudLightning,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -21,6 +22,7 @@ import { initialView } from '../../lib/region';
 import { useDialogFocus } from '../../learn/useDialogFocus';
 import { LEARN_MODULES } from '../../learn/registry';
 import { useAppStore, type ProLayer } from '../../state/store';
+import { openStormCheck } from '../stormcheck/store';
 import { cn } from '../ui/cn';
 import { HazardGlyph } from '../ui/HazardGlyph';
 import { Kbd } from '../ui/Kbd';
@@ -221,7 +223,19 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       run: done(() => s.openLearn(m.id)),
     }));
     const pro = mode === 'meteorologist';
+    const storm: Item = {
+      id: 'storm-check',
+      section: 'Actions',
+      title: 'Storm check: is a storm coming?',
+      subtitle: 'Outlooks, watches, and warnings for a place, explained',
+      keywords:
+        'storm thunderstorm tornado severe weather forecast outlook watch warning check rain',
+      icon: <CloudLightning className="size-4 text-ink-3" />,
+      right: <Kbd>S</Kbd>,
+      run: done(openStormCheck),
+    };
     const actions: Item[] = [
+      storm,
       {
         id: 'mode',
         section: 'Actions',
@@ -284,7 +298,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
     if (!q) {
       return [
         ...digest(events, 4).map((e) => eventItem(e, 'Suggested')),
-        ...actions.slice(0, 2),
+        ...actions.slice(0, 3),
         actions.at(-1)!,
       ];
     }

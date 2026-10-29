@@ -8,10 +8,12 @@ import { createHttpClient, type FetchLike } from './lib/http';
 import { registerEventRoutes } from './routes/events';
 import { registerLiveRoutes } from './routes/live';
 import { registerStatusRoutes } from './routes/status';
+import { registerStormCheckRoutes } from './routes/stormcheck';
 import { registerTileRoutes } from './routes/tiles';
 import { registerWeatherRoutes } from './routes/weather';
 import { createGfsSource } from './sources/gfs/source';
 import { createLiveSources } from './sources/live';
+import { createStormCheck } from './sources/stormcheck/check';
 import { createTileSource } from './sources/tiles/source';
 import { createUsgsSource } from './sources/usgs/source';
 
@@ -45,6 +47,7 @@ export async function buildApp({ env, fetch, now = Date.now, logger }: AppOption
   registerEventRoutes(app, { usgs });
   registerLiveRoutes(app, { live });
   registerWeatherRoutes(app, { gfs });
+  registerStormCheckRoutes(app, { check: createStormCheck({ http, health, live, now }) });
   registerStatusRoutes(app, { health });
   registerTileRoutes(app, {
     tiles: createTileSource({

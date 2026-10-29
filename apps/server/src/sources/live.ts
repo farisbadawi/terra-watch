@@ -30,7 +30,13 @@ import {
 import { layerIds, normalizeNhcStorm, parseCurrentStorms } from './nhc/normalize';
 import { normalizeNwsAlert, NWS_EVENTS, parseNwsAlerts, zoneIds } from './nws/normalize';
 import { MCD_URL, parseMesoscale } from './spc/mesoscale';
-import { buildOutlook, OUTLOOK_FILES, outlookUrl, type OutlookFile } from './spc/outlook';
+import {
+  buildOutlook,
+  outlookFiles,
+  outlookUrl,
+  type OutlookDay,
+  type OutlookFile,
+} from './spc/outlook';
 import { currentSpcDay, parseReports, reportsUrl } from './spc/reports';
 
 const minutes = (m: number) => m * 60_000;
@@ -377,9 +383,10 @@ export function createLiveSources({ http, cache, health, now = Date.now, cacheDi
   }
 
   /* ------------------------------------------------------------ SPC outlook and discussions */
-  async function outlook(day: 1 | 2): Promise<SpcOutlookResponse> {
+  async function outlook(day: OutlookDay): Promise<SpcOutlookResponse> {
+    const names = outlookFiles(day);
     const files = await Promise.allSettled(
-      OUTLOOK_FILES.map((f) =>
+      names.map((f) =>
         get('spc', outlookUrl(day, f), policy(5), () => http.json(outlookUrl(day, f))),
       ),
     );
@@ -388,7 +395,7 @@ export function createLiveSources({ http, cache, health, now = Date.now, cacheDi
     let fetchedAt = new Date(now());
     files.forEach((r, i) => {
       if (r.status !== 'fulfilled') return;
-      got[OUTLOOK_FILES[i]!] = r.value.value;
+      got[names[i]!] = r.value.value;
       stale ||= r.value.stale;
       fetchedAt = r.value.fetchedAt;
     });
@@ -410,7 +417,7 @@ export function createLiveSources({ http, cache, health, now = Date.now, cacheDi
     await Promise.allSettled([live('week'), fires(), outlook(1), mesoscale()]);
   }
 
-  return { live, fires, outlook, mesoscale, warm };
+  return { live, fires, outlook, mesoscale, warm, nwsAlerts: nws };
 }
 
 export type LiveSources = ReturnType<typeof createLiveSources>;

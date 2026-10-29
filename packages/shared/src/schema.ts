@@ -367,11 +367,14 @@ export const spcOutlookResponseSchema = z.object({
   tornado: z.array(outlookFeatureSchema),
   wind: z.array(outlookFeatureSchema),
   hail: z.array(outlookFeatureSchema),
+  /** Day 3 only: SPC draws one probability for any severe weather instead of one per hazard. */
+  severe: z.array(outlookFeatureSchema).default([]),
   /** Conditional Intensity Groups, drawn as hatching. */
   cig: z.object({
     tornado: z.array(outlookFeatureSchema),
     wind: z.array(outlookFeatureSchema),
     hail: z.array(outlookFeatureSchema),
+    severe: z.array(outlookFeatureSchema).default([]),
   }),
   fetchedAt: isoTime,
   stale: z.boolean(),

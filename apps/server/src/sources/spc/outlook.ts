@@ -11,9 +11,15 @@ export const OUTLOOK_FILES = [
   'cigwind',
   'cighail',
 ] as const;
-export type OutlookFile = (typeof OUTLOOK_FILES)[number];
+/** Day 3 has one probability for any severe weather (`prob`) and its intensity groups. */
+export const DAY3_FILES = ['cat', 'prob', 'cigprob'] as const;
+export type OutlookFile = (typeof OUTLOOK_FILES)[number] | (typeof DAY3_FILES)[number];
+export type OutlookDay = 1 | 2 | 3;
 
-export const outlookUrl = (day: 1 | 2, file: OutlookFile) =>
+export const outlookFiles = (day: OutlookDay): readonly OutlookFile[] =>
+  day === 3 ? DAY3_FILES : OUTLOOK_FILES;
+
+export const outlookUrl = (day: OutlookDay, file: OutlookFile) =>
   `https://www.spc.noaa.gov/products/outlook/day${day}otlk_${file}.nolyr.geojson`;
 
 const props = z
@@ -79,7 +85,7 @@ export function parseOutlookFile(
 export const isProbability = (label: string) => /^0?\.\d+$/.test(label);
 
 export function buildOutlook(
-  day: 1 | 2,
+  day: OutlookDay,
   files: Partial<Record<OutlookFile, unknown>>,
   fetchedAt: string,
   stale: boolean,
@@ -99,7 +105,13 @@ export function buildOutlook(
     tornado: prob('torn'),
     wind: prob('wind'),
     hail: prob('hail'),
-    cig: { tornado: cig('cigtorn'), wind: cig('cigwind'), hail: cig('cighail') },
+    severe: prob('prob'),
+    cig: {
+      tornado: cig('cigtorn'),
+      wind: cig('cigwind'),
+      hail: cig('cighail'),
+      severe: cig('cigprob'),
+    },
     fetchedAt,
     stale,
   };

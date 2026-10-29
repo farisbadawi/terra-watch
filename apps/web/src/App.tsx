@@ -5,6 +5,7 @@ import { useVisibleEvents } from './components/events/useVisibleEvents';
 import { DesktopChrome } from './components/layout/DesktopChrome';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { MobileChrome } from './components/layout/MobileChrome';
+import { StormCheck } from './components/stormcheck/StormCheck';
 import { useAllEvents } from './data/queries';
 import { useIsDesktop } from './lib/hooks';
 import { useShortcuts } from './lib/useShortcuts';
@@ -56,6 +57,7 @@ export function App() {
       )}
       <AnimatePresence>{!globeReady && <Splash key="splash" />}</AnimatePresence>
       {globeReady && (desktop ? <DesktopChrome /> : <MobileChrome />)}
+      <StormCheck />
       <LearnHub />
       <LearnSheet />
       <CommandPalette />

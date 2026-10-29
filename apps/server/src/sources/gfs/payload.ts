@@ -43,7 +43,7 @@ export interface GfsFieldValues {
 const Q_MAX = 65535;
 
 /** Where the field data starts for a header of `headerBytes`. */
-const dataOffset = (headerBytes: number) => (4 + headerBytes + 1) & ~1;
+export const dataOffset = (headerBytes: number) => (4 + headerBytes + 1) & ~1;
 
 /** Packs fields into the payload. Non finite values are written as the field minimum. */
 export function encodePayload(

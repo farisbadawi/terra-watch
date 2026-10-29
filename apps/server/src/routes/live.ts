@@ -91,14 +91,14 @@ export function registerLiveRoutes(app: FastifyInstance, deps: { live: LiveSourc
 
   app.get('/api/outlooks/spc', async (request, reply) => {
     const q = z
-      .object({ day: z.coerce.number().int().min(1).max(2).default(1) })
+      .object({ day: z.coerce.number().int().min(1).max(3).default(1) })
       .safeParse(request.query);
     if (!q.success) return reply.code(400).send({ error: z.prettifyError(q.error) });
     return respond(
       request,
       reply,
       120,
-      () => deps.live.outlook(q.data.day as 1 | 2),
+      () => deps.live.outlook(q.data.day as 1 | 2 | 3),
       'The SPC outlook',
     );
   });
