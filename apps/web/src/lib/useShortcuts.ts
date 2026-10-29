@@ -22,7 +22,10 @@ export function useShortcuts(events: readonly HazardEvent[]) {
       }
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       // Our popovers handle their own Escape. (Cesium keeps a hidden role=dialog credits box, so match ours only.)
-      const popoverOpen = document.querySelector('[data-popover]') != null;
+      // The palette is tracked by paletteOpen, so its closing animation never counts.
+      const popoverOpen = [...document.querySelectorAll('[data-popover]')].some(
+        (el) => !el.closest('[data-palette]') && el.getClientRects().length > 0,
+      );
       const s = useAppStore.getState();
       const engine = activeCamera(s.surface);
       // Single keys belong to whatever is open on top (a lesson, the library, the palette, a
@@ -31,7 +34,13 @@ export function useShortcuts(events: readonly HazardEvent[]) {
         s.learn != null ||
         s.learnHubOpen ||
         s.paletteOpen ||
-        document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"]') != null;
+        [...document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="menu"]')].some(
+          // Cesium keeps a hidden attribution "dialog" in the page, and the palette counts
+          // through paletteOpen (so its closing animation does not): only the rest count.
+          (el) =>
+            !el.closest('.cesium-widget, .cesium-credit-lightbox, [data-palette]') &&
+            el.getClientRects().length > 0,
+        );
       if (dialogOpen || (popoverOpen && e.key !== 'Escape')) return;
 
       switch (e.key) {
