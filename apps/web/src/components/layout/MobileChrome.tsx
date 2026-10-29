@@ -9,6 +9,8 @@ import { useAppStore } from '../../state/store';
 import { BrandMark } from '../chrome/Brand';
 import { EmergencyBanner } from '../chrome/EmergencyBanner';
 import { MapCredits } from '../chrome/MapCredits';
+import { MapKey } from '../chrome/MapKey';
+import { MapLayersButton } from '../map/MapLayersButton';
 import { NavigationHint } from '../chrome/NavigationHint';
 import { WeatherTimeline } from '../map/WeatherTimeline';
 import { Toolbar } from '../chrome/Toolbar';
@@ -67,50 +69,55 @@ export function MobileChrome() {
       >
         {surface === 'map' && weather ? (
           <WeatherTimeline className="w-[calc(100vw-80px)]" />
-        ) : (
-          <NavigationHint className="text-xs" />
-        )}
+        ) : snap !== 'full' ? (
+          <NavigationHint className="max-w-[calc(100vw-80px)] text-xs" />
+        ) : null}
       </motion.div>
 
       <motion.div
         animate={{ bottom: sheet + 12 }}
         transition={spring.soft}
-        className="glass absolute right-gutter z-10 flex flex-col overflow-hidden rounded-xl"
+        className="absolute right-gutter z-10 flex flex-col items-end gap-2"
         style={{ bottom: sheet + 12 }}
       >
-        <button
-          type="button"
-          aria-label={surface === 'map' ? 'Show the globe' : 'Show the flat map'}
-          onClick={() => switchSurface(surface === 'map' ? 'globe' : 'map')}
-          className="flex size-11 items-center justify-center text-ink-2"
-        >
-          {surface === 'map' ? (
-            <Globe2 className="size-[18px]" />
-          ) : (
-            <MapIcon className="size-[18px]" />
-          )}
-        </button>
-        <span className="mx-2.5 h-px bg-line" aria-hidden />
-        <button
-          type="button"
-          aria-label="Face north"
-          onClick={() => activeCamera(surface)?.resetNorth()}
-          className="flex size-11 items-center justify-center text-ink-2"
-        >
-          <svg viewBox="0 0 24 24" className="size-[22px]" aria-hidden>
-            <path d="M12 3.5 15 12H9Z" fill="#f0524d" />
-            <path d="M12 20.5 9 12h6Z" fill="currentColor" fillOpacity="0.55" />
-          </svg>
-        </button>
-        <span className="mx-2.5 h-px bg-line" aria-hidden />
-        <button
-          type="button"
-          aria-label="Back to your region"
-          onClick={() => activeCamera(surface)?.resetView(initialView())}
-          className="flex size-11 items-center justify-center text-ink-2"
-        >
-          <Home className="size-[18px]" />
-        </button>
+        {/* The same layer and legend controls as on desktop. */}
+        {surface === 'map' && <MapLayersButton />}
+        <MapKey />
+        <div className="glass flex flex-col overflow-hidden rounded-xl">
+          <button
+            type="button"
+            aria-label={surface === 'map' ? 'Show the globe' : 'Show the flat map'}
+            onClick={() => switchSurface(surface === 'map' ? 'globe' : 'map')}
+            className="flex size-11 items-center justify-center text-ink-2"
+          >
+            {surface === 'map' ? (
+              <Globe2 className="size-[18px]" />
+            ) : (
+              <MapIcon className="size-[18px]" />
+            )}
+          </button>
+          <span className="mx-2.5 h-px bg-line" aria-hidden />
+          <button
+            type="button"
+            aria-label="Face north"
+            onClick={() => activeCamera(surface)?.resetNorth()}
+            className="flex size-11 items-center justify-center text-ink-2"
+          >
+            <svg viewBox="0 0 24 24" className="size-[22px]" aria-hidden>
+              <path d="M12 3.5 15 12H9Z" fill="#f0524d" />
+              <path d="M12 20.5 9 12h6Z" fill="currentColor" fillOpacity="0.55" />
+            </svg>
+          </button>
+          <span className="mx-2.5 h-px bg-line" aria-hidden />
+          <button
+            type="button"
+            aria-label="Back to your region"
+            onClick={() => activeCamera(surface)?.resetView(initialView())}
+            className="flex size-11 items-center justify-center text-ink-2"
+          >
+            <Home className="size-[18px]" />
+          </button>
+        </div>
       </motion.div>
 
       <motion.section
@@ -141,10 +148,11 @@ export function MobileChrome() {
             </>
           )}
         </div>
-        <div className="flex shrink-0 flex-col gap-1.5 border-t border-line px-4 pt-2.5 pb-2">
-          <Disclaimer className={detailOpen ? 'text-[11px]' : ''} />
+        {/* One slim line, so the list gets the room: the disclaimer stays, the credits shrink. */}
+        <div className="flex shrink-0 flex-col gap-1 border-t border-line px-4 pt-2 pb-1.5">
+          <Disclaimer short className="text-[11px]" />
           {!detailOpen && (
-            <MapCredits className="self-start bg-transparent! px-0! backdrop-blur-none!" />
+            <MapCredits className="self-start truncate bg-transparent px-0 text-[10px] backdrop-blur-none" />
           )}
         </div>
       </motion.section>

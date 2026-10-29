@@ -18,7 +18,8 @@ export function Switch({ checked, onChange, label, className }: SwitchProps) {
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cn(
-        'duration-base relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors',
+        // The visible switch stays small; an invisible margin makes it a 40 px touch target.
+        "duration-base relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
         checked ? 'bg-accent' : 'bg-active shadow-hairline',
         className,
       )}

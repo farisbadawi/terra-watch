@@ -1,5 +1,5 @@
 import { HAZARDS, HAZARD_GROUPS, type HazardGroup } from '@terra/shared';
-import { Map as MapIcon } from 'lucide-react';
+import { Shapes } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useSpcOutlook } from '../../data/queries';
 import { useAppStore } from '../../state/store';
@@ -51,7 +51,7 @@ export function MapKey() {
             aria-label="Map key"
             className="glass duration-fast flex size-10 items-center justify-center rounded-xl text-ink-2 transition-colors hover:text-ink"
           >
-            <MapIcon className="size-[18px]" aria-hidden />
+            <Shapes className="size-[18px]" aria-hidden />
           </button>
         </Tooltip>
       )}

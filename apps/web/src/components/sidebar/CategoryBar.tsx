@@ -5,12 +5,17 @@ import { cn } from '../ui/cn';
 import { HazardBadge } from '../ui/HazardGlyph';
 import { Tooltip } from '../ui/Tooltip';
 import { useGroupCounts } from '../events/useVisibleEvents';
+import { useEarthquakes, useLiveEvents } from '../../data/queries';
 
 /** One tile per hazard: its badge, a short name, and how many are on the map. Tap to show or hide. */
 export function CategoryBar({ withOther = false }: { withOther?: boolean }) {
   const groups = useAppStore((s) => s.layers.groups);
   const toggle = useAppStore((s) => s.toggleGroup);
   const counts = useGroupCounts();
+  // Quakes and the rest arrive separately: until the rest is in, their counts are unknown, not zero.
+  const quakesPending = useEarthquakes().isPending;
+  const livePending = useLiveEvents().isPending;
+  const pending = (g: HazardGroup) => (g === 'earthquakes' ? quakesPending : livePending);
   const list: HazardGroup[] = withOther ? [...HAZARD_GROUPS, 'other'] : [...HAZARD_GROUPS];
   return (
     <div
@@ -27,30 +32,34 @@ export function CategoryBar({ withOther = false }: { withOther?: boolean }) {
             key={g}
             content={`${on ? 'Hide' : 'Show'} ${copy.long.toLowerCase()}`}
             side="bottom"
+            className="w-full"
           >
             <button
               type="button"
               aria-pressed={on}
               style={{ minWidth: 0 }}
-              aria-label={`${copy.long}, ${counts[g]}`}
+              aria-label={`${copy.long}, ${pending(g) ? 'loading' : counts[g]}`}
               onClick={() => toggle(g)}
               className={cn(
-                'duration-fast flex flex-col items-center gap-1 rounded-lg pt-2 pb-1.5 transition-colors',
-                on ? 'hover:bg-hover' : 'opacity-70 hover:bg-hover hover:opacity-100',
+                'duration-fast flex w-full flex-col items-center gap-1 rounded-lg pt-2 pb-1.5 transition-colors hover:bg-hover',
               )}
             >
               <HazardBadge meta={HAZARDS[copy.hazard]} size="md" muted={!on} />
               <span
                 className={cn(
                   'w-full truncate text-center text-[11px] leading-tight font-medium tracking-[-0.025em]',
-                  on ? 'text-ink' : 'text-ink-3',
+                  on ? 'text-ink' : 'text-ink-2',
                 )}
               >
                 {withOther ? copy.tiny : copy.short}
               </span>
-              <span className="num text-[11px] leading-none text-ink-3">
-                {counts[g].toLocaleString('en-US')}
-              </span>
+              {pending(g) ? (
+                <span className="h-[11px] w-5 animate-pulse rounded-full bg-hover" aria-hidden />
+              ) : (
+                <span className="num text-[11px] leading-none text-ink-3">
+                  {on ? counts[g].toLocaleString('en-US') : 'Off'}
+                </span>
+              )}
             </button>
           </Tooltip>
         );

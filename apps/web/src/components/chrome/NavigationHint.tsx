@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { ease } from '../../design/motion';
 import { useAppStore } from '../../state/store';
+import { cn } from '../ui/cn';
 
 const KEY = 'terra-watch:nav-hint-seen';
 const seen = () => {
@@ -65,7 +66,10 @@ export function NavigationHint({ className = '' }: { className?: string }) {
             transition: { delay: 0.8, duration: 0.4, ease: ease.outExpo },
           }}
           exit={{ opacity: 0, y: 4, transition: { duration: 0.18 } }}
-          className={`glass pointer-events-auto flex items-center gap-1 rounded-full py-1.5 pr-1.5 pl-4 text-sm text-ink-2 ${className}`}
+          className={cn(
+            'glass pointer-events-auto flex items-center gap-1 rounded-full py-1.5 pr-1.5 pl-4 text-sm whitespace-nowrap text-ink-2',
+            className,
+          )}
           role="note"
         >
           {TIPS.map(([action, effect], i) => (

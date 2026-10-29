@@ -25,6 +25,14 @@ export function useShortcuts(events: readonly HazardEvent[]) {
       const popoverOpen = document.querySelector('[data-popover]') != null;
       const s = useAppStore.getState();
       const engine = activeCamera(s.surface);
+      // Single keys belong to whatever is open on top (a lesson, the library, the palette, a
+      // popover or menu): they never move the map behind it. Escape is theirs too.
+      const dialogOpen =
+        s.learn != null ||
+        s.learnHubOpen ||
+        s.paletteOpen ||
+        document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"]') != null;
+      if (dialogOpen || (popoverOpen && e.key !== 'Escape')) return;
 
       switch (e.key) {
         case 'Escape':

@@ -63,11 +63,21 @@ export function DesktopChrome() {
         )}
       </AnimatePresence>
 
+      {/* Bottom middle, above the credit line (which runs along the very bottom) and clear of
+          the map controls on the right; the hint gives way when the room gets narrow. */}
       <div
-        className="pointer-events-none absolute bottom-6 z-10 flex justify-center"
-        style={{ left: LAYOUT.listWidth + LAYOUT.gutter * 2, right: right + 64 }}
+        className="@container pointer-events-none absolute z-10 flex justify-center"
+        style={{
+          left: LAYOUT.listWidth + LAYOUT.gutter * 2,
+          right: right + 64,
+          bottom: LAYOUT.gutter + 30,
+        }}
       >
-        {surface === 'map' && weather ? <WeatherTimeline /> : <NavigationHint />}
+        {surface === 'map' && weather ? (
+          <WeatherTimeline />
+        ) : (
+          <NavigationHint className="@max-[640px]:hidden" />
+        )}
       </div>
 
       <motion.div

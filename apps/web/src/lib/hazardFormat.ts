@@ -302,3 +302,15 @@ export function glyphFor(event: HazardEvent): PictogramId {
   }
   return HAZARDS[event.hazardType].glyph;
 }
+
+/**
+ * The title for a list row. Storm reports drop their type (the badge and the
+ * metric column already say it) so the place is what shows: "Tornado report:
+ * 3 SE Danbury, WI" reads "3 mi SE of Danbury, WI".
+ */
+export function rowTitle(e: HazardEvent): string {
+  if (!isStormReport(e)) return e.title;
+  const place = e.title.slice(e.title.indexOf(':') + 1).trim();
+  const m = /^(\d+(?:\.\d+)?) ([NSEW]{1,3}) (.+)$/.exec(place);
+  return m ? `${m[1]} mi ${m[2]} of ${m[3]}` : place;
+}

@@ -1,7 +1,7 @@
 import { HAZARDS, SEVERITY_LABELS, type HazardEvent } from '@terra/shared';
 import { memo } from 'react';
 import { shortAge, utcTime } from '../../lib/format';
-import { glyphFor, rowMetric, subtitleFor } from '../../lib/hazardFormat';
+import { glyphFor, rowMetric, subtitleFor, rowTitle } from '../../lib/hazardFormat';
 import { cn } from '../ui/cn';
 import { HazardBadge } from '../ui/HazardGlyph';
 
@@ -72,7 +72,9 @@ export const EventRow = memo(function EventRow({
       </span>
       {dense ? (
         <>
-          <span className="min-w-0 flex-1 truncate text-sm text-ink">{event.title}</span>
+          <span className="min-w-0 flex-1 truncate text-sm text-ink" title={event.title}>
+            {rowTitle(event)}
+          </span>
           <span className="num w-14 shrink-0 text-right text-xs font-medium text-ink">
             {metric.value}
           </span>
@@ -89,8 +91,11 @@ export const EventRow = memo(function EventRow({
       ) : (
         <>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] leading-5 font-medium text-ink">
-              {event.title}
+            <span
+              className="block truncate text-[14px] leading-5 font-medium text-ink"
+              title={event.title}
+            >
+              {rowTitle(event)}
             </span>
             <span className="mt-0.5 block truncate text-xs text-ink-3">
               {subtitleFor(event, now)}

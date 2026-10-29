@@ -55,13 +55,8 @@ export function LearnHub() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4, ease: ease.outExpo, delay: 0.03 * (gi * 3 + i) }}
                     onClick={() => openLearn(m.id)}
-                    className="group duration-base relative overflow-hidden rounded-xl bg-surface-raised p-4 text-left shadow-hairline transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-hover"
+                    className="group duration-base relative flex flex-col justify-start overflow-hidden rounded-xl bg-surface-raised p-4 text-left shadow-hairline transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-hover"
                   >
-                    <span
-                      aria-hidden
-                      className="duration-base absolute -top-10 -right-10 size-28 rounded-full opacity-25 blur-2xl transition-opacity group-hover:opacity-45"
-                      style={{ background: meta.color }}
-                    />
                     <span className="flex items-center justify-between">
                       <HazardGlyph glyph={meta.glyph} color={meta.color} className="size-5" />
                       {done ? (

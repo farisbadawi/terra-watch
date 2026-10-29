@@ -42,11 +42,18 @@ export function LayerToggles() {
 
   return (
     <section aria-label="Layers" className="flex flex-col gap-2.5">
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+      {/* Switch first, then its name: each pair reads as one unit in the two columns. */}
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5">
         {LAYERS.map((l) => (
-          <li key={l.key} title={l.hint} className="flex h-8 items-center justify-between gap-2">
-            <span className="truncate text-sm text-ink-2">{l.label}</span>
-            <Switch checked={layers[l.key]} onChange={(on) => setLayer(l.key, on)} label={l.hint} />
+          <li key={l.key} title={l.hint}>
+            <label className="flex h-9 cursor-pointer items-center gap-2.5">
+              <Switch
+                checked={layers[l.key]}
+                onChange={(on) => setLayer(l.key, on)}
+                label={l.hint}
+              />
+              <span className="truncate text-sm text-ink-2">{l.label}</span>
+            </label>
           </li>
         ))}
       </ul>

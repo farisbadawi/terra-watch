@@ -37,7 +37,7 @@ export function ModeMenu() {
     <Popover
       label="Interface mode"
       align="end"
-      className="w-72 p-1.5"
+      className="w-80 p-1.5"
       trigger={(props) => (
         <button
           type="button"

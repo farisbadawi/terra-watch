@@ -76,7 +76,9 @@ export function SegmentedControl<T extends string>({
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cn(
               'duration-fast relative z-0 inline-flex items-center justify-center gap-1.5 rounded-sm font-medium whitespace-nowrap transition-colors',
-              size === 'md' ? 'h-8 px-3 text-sm' : 'h-6 px-2 text-xs',
+              size === 'md'
+                ? 'h-8 px-3 text-sm'
+                : 'h-6 px-2 text-xs pointer-coarse:h-8 pointer-coarse:px-3',
               stretch && 'flex-1',
               active ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
             )}

@@ -20,7 +20,8 @@ export function Briefing({ events }: { events: readonly HazardEvent[] }) {
       <h2 id="briefing-title" className="eyebrow px-1 pb-1">
         Right now
       </h2>
-      <ul className="flex flex-col">
+      {/* On short windows only the two most important lines, so the list keeps its room. */}
+      <ul className="flex flex-col [@media(max-height:820px)]:[&>li:nth-child(n+3)]:hidden">
         {lines.map((line, i) => (
           <motion.li
             key={`${line.group}-${line.lead}`}
