@@ -58,7 +58,8 @@ export function MobileChrome() {
       </header>
 
       <div className="pointer-events-none absolute inset-x-0 top-[calc(max(var(--spacing-gutter),env(safe-area-inset-top))+56px)] z-20 flex justify-center px-gutter">
-        <EmergencyBanner />
+        {/* A fully open sheet reaches the header: the banner would cover it. */}
+        {snap !== 'full' && <EmergencyBanner />}
       </div>
 
       <motion.div
