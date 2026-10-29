@@ -16,6 +16,7 @@ export const MPH_PER_KT = 1.150779;
 
 export const ktToKmh = (kt: number) => Math.round(kt * KMH_PER_KT);
 export const ktToMph = (kt: number) => Math.round(kt * MPH_PER_KT);
+export const mphToKmh = (mph: number) => Math.round(mph * 1.609344);
 
 const compass = (deg: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((deg % 360) + 360) % 360) / 45) % 8]!;

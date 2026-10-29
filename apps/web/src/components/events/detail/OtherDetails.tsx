@@ -1,10 +1,20 @@
-import { HAZARDS, type NaturalEvent, type StormReportEvent } from '@terra/shared';
+import { HAZARDS, type GdacsAlert, type NaturalEvent, type StormReportEvent } from '@terra/shared';
 import { utcTime } from '../../../lib/format';
-import { formatMeasure } from '../../../lib/hazardFormat';
+import { formatMeasure, MPH_PER_KT, mphToKmh } from '../../../lib/hazardFormat';
 import { ConceptChip } from '../../../learn/ConceptChip';
 import type { ConceptKey } from '../../../learn/types';
 import { useAppStore } from '../../../state/store';
 import { DataRows, DetailShell, Fact, LearnLinks, Section, Tag } from './parts';
+import {
+  agencyName,
+  hailCm,
+  keepTogether,
+  reportPlace,
+  SOURCE_NAMES,
+  splitTitle,
+  tidyName,
+  windSub,
+} from './text';
 
 export function StormReportDetail({
   event,
@@ -13,6 +23,7 @@ export function StormReportDetail({
   event: StormReportEvent;
   onClose: () => void;
 }) {
+  const pro = useAppStore((s) => s.mode === 'meteorologist');
   const d = event.details;
   const kind =
     d.reportType === 'tornado'
@@ -20,12 +31,18 @@ export function StormReportDetail({
       : d.reportType === 'hail'
         ? 'Hail report'
         : 'Wind report';
+  // "3.00 inch hail: 2 SW Grove City, MN": the panel leads with the place, written out in Explorer.
+  const colon = event.title.indexOf(': ');
   return (
     <DetailShell
       event={event}
       onClose={onClose}
       kicker={kind}
-      source={{ label: 'NOAA Storm Prediction Center (preliminary)', linkLabel: "Today's reports" }}
+      title={{
+        hidden: colon > 0 ? event.title.slice(0, colon + 2) : '',
+        shown: `${reportPlace(d.location, !pro)}, ${d.state}`,
+      }}
+      source={{ ...SOURCE_NAMES.spc, linkLabel: 'Reports that day' }}
       place="water"
       hero={
         <div className="mt-5 grid grid-cols-2 gap-2">
@@ -56,23 +73,32 @@ export function StormReportDetail({
                   focus={String(d.hailIn)}
                   question="How big is that?"
                 >
-                  {d.hailIn.toFixed(2)}
+                  {d.hailIn.toFixed(2)} in
                 </ConceptChip>
               }
-              hint="inches"
+              sub={hailCm(d.hailIn)}
             />
           )}
-          {d.windMph != null && <Fact label="Wind" value={d.windMph} hint="mph" />}
-          <Fact label="County" value={`${d.county}, ${d.state}`} />
+          {d.windMph != null && (
+            <Fact
+              label="Wind"
+              value={mphToKmh(d.windMph)}
+              hint="km/h"
+              sub={windSub(d.windMph / MPH_PER_KT, pro)}
+            />
+          )}
+          <Fact label="County" value={`${tidyName(d.county)}, ${d.state}`} />
         </div>
       }
     >
       <Section title="Report">
         <p>{d.comments || 'No comments were included with this report.'}</p>
-        <p className="mt-2 text-xs text-ink-3">
-          {d.location}, {d.state}
-          {d.office ? ` · NWS ${d.office}` : ''} · {utcTime(event.startTime, false)}
-        </p>
+        {pro && (
+          <p className="num mt-2 text-xs text-ink-3">
+            {keepTogether(d.location)}, {d.state}
+            {d.office ? ` · NWS ${d.office}` : ''} · {utcTime(event.startTime, false)}
+          </p>
+        )}
       </Section>
       <Section title="Good to know">
         <p>
@@ -107,6 +133,44 @@ const LEARN_FOR: Partial<Record<string, Array<{ concept: ConceptKey; label: stri
   tsunami: [{ concept: 'tsunami', label: 'How tsunamis travel' }],
 };
 
+/** GDACS alert levels in words, for Explorer (Meteorologist mode reads GDACS's own line). */
+const GDACS_LEVEL: Record<GdacsAlert, string> = {
+  green: 'low (green), the first of its three alert levels',
+  orange: 'medium (orange), the second of its three alert levels',
+  red: 'high (red), the highest of its three alert levels',
+};
+
+const HA_PER_ACRE = 0.40468564;
+const KM2_PER_SQ_NMI = 3.4299;
+const SQ_MI_PER_KM2 = 0.3861022;
+
+const areaNumber = (v: number) =>
+  v >= 100 ? Math.round(v).toLocaleString('en-US') : String(Math.round(v * 10) / 10);
+/** A converted figure: whole numbers once they are big enough that decimals are noise. */
+const about = (v: number) =>
+  `about ${v >= 10 ? Math.round(v).toLocaleString('en-US') : areaNumber(v)}`;
+
+/** An area in metric first, with the other system under it. */
+function areaReadout(value: number, unit: string, pro: boolean) {
+  if (unit === 'ha')
+    return { value: areaNumber(value), unit: 'ha', sub: `${about(value / HA_PER_ACRE)} acres` };
+  if (unit === 'acres')
+    return {
+      value: areaNumber(value * HA_PER_ACRE),
+      unit: 'ha',
+      sub: `${areaNumber(value)} acres`,
+    };
+  if (unit === 'NM^2') {
+    const km2 = value * KM2_PER_SQ_NMI;
+    return {
+      value: areaNumber(km2),
+      unit: 'km²',
+      sub: pro ? `${areaNumber(value)} sq nmi` : `${about(km2 * SQ_MI_PER_KM2)} sq mi`,
+    };
+  }
+  return { value: formatMeasure(value, unit), unit: null, sub: null };
+}
+
 export function NaturalEventDetail({
   event,
   onClose,
@@ -114,57 +178,94 @@ export function NaturalEventDetail({
   event: NaturalEvent;
   onClose: () => void;
 }) {
-  const mode = useAppStore((s) => s.mode);
+  const pro = useAppStore((s) => s.mode === 'meteorologist');
   const d = event.details;
   const meta = HAZARDS[event.hazardType];
-  const sourceLabel = event.source === 'gdacs' ? 'GDACS' : 'NASA EONET';
+  const prescribed = /^prescribed fire\b/i.test(event.title);
+  const kicker = prescribed ? 'Prescribed fire' : meta.label;
+  const split = splitTitle(event.title, [kicker, meta.label]);
+  // "RX" marks a prescribed burn in the incident name, which the kicker already says.
+  const shown = keepTogether(
+    tidyName(prescribed && !pro ? split.rest.replace(/ RX\b/, '') : split.rest),
+  );
+  const agency = d.agency ? agencyName(d.agency, false) : null;
+  const base = event.source === 'gdacs' ? SOURCE_NAMES.gdacs : SOURCE_NAMES.eonet;
+  const tagAgency = d.agency ? (pro ? d.agency : agencyName(d.agency, true)) : null;
+  // Category tags that only repeat the kicker ("Wildfires" under "Wildfire") say nothing new.
+  const categories = d.categories
+    .map((c) => (c.length <= 3 ? meta.label : c))
+    .filter((c) => ![meta.label, meta.plural].some((l) => l.toLowerCase() === c.toLowerCase()));
+  const area =
+    event.magnitude != null && event.magnitudeUnit
+      ? areaReadout(event.magnitude, event.magnitudeUnit, pro)
+      : null;
   const measured = d.history.filter((h) => h.value != null);
+  const level = d.gdacsAlert
+    ? `GDACS rates the expected humanitarian impact as ${GDACS_LEVEL[d.gdacsAlert]}.`
+    : null;
+  const assessment = pro ? (d.severityText ?? level) : (level ?? d.severityText);
+
   return (
     <DetailShell
       event={event}
       onClose={onClose}
+      kicker={kicker}
+      title={{ hidden: split.prefix, shown }}
       source={{
-        label: sourceLabel,
-        linkLabel: event.source === 'gdacs' ? 'GDACS report' : 'Source',
+        name: base.name,
+        full: agency && agency !== base.full ? `${base.full}, from ${agency} data` : base.full,
+        linkLabel:
+          event.source === 'gdacs'
+            ? 'GDACS report'
+            : /usicecenter/.test(event.sourceUrl)
+              ? 'Iceberg data'
+              : 'Original report',
       }}
       hero={
-        event.magnitude != null && event.magnitudeUnit ? (
+        area ? (
           <div className="mt-5">
             <p className="label">
               {event.magnitudeUnit === 'ha' || event.magnitudeUnit === 'acres'
-                ? 'Area burned'
+                ? prescribed
+                  ? 'Area'
+                  : 'Area burned'
                 : 'Size'}
             </p>
-            <p className="num mt-1 text-2xl font-semibold tracking-tight text-ink">
-              {formatMeasure(event.magnitude, event.magnitudeUnit)}
+            <p className="mt-1 flex items-baseline gap-1.5">
+              <span className="num text-2xl font-semibold tracking-tight text-ink">
+                {area.value}
+              </span>
+              {area.unit && <span className="num text-sm text-ink-3">{area.unit}</span>}
             </p>
-            {event.magnitudeUnit === 'ha' && (
-              <p className="num mt-0.5 text-xs text-ink-3">
-                about {Math.round(event.magnitude * 2.4710538).toLocaleString('en-US')} acres
-              </p>
-            )}
+            {area.sub && <p className="num mt-1 text-xs text-ink-3">{area.sub}</p>}
           </div>
         ) : undefined
       }
     >
-      <div className="mt-4 flex flex-wrap gap-2">
-        {d.gdacsAlert && (
-          <Tag
-            tone={
-              d.gdacsAlert === 'red' ? 'critical' : d.gdacsAlert === 'orange' ? 'warn' : 'neutral'
-            }
-          >
-            GDACS {d.gdacsAlert} alert
-          </Tag>
-        )}
-        {d.agency && <Tag>{d.agency}</Tag>}
-        {d.categories.map((c) => (
-          <Tag key={c}>{c.length <= 3 ? meta.label : c}</Tag>
-        ))}
-      </div>
-      {d.severityText && (
+      {(d.gdacsAlert || tagAgency || categories.length > 0) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {d.gdacsAlert && (
+            <Tag
+              tone={
+                d.gdacsAlert === 'red' ? 'critical' : d.gdacsAlert === 'orange' ? 'warn' : 'neutral'
+              }
+            >
+              GDACS {d.gdacsAlert} alert
+            </Tag>
+          )}
+          {tagAgency && (
+            <Tag>
+              <span title={pro ? (agency ?? undefined) : undefined}>{tagAgency}</span>
+            </Tag>
+          )}
+          {categories.map((c) => (
+            <Tag key={c}>{c}</Tag>
+          ))}
+        </div>
+      )}
+      {assessment && (
         <Section title="Assessment">
-          <p>{d.severityText}</p>
+          <p>{assessment}</p>
           {event.source === 'gdacs' && (
             <p className="mt-2 text-xs text-ink-3">
               GDACS alerts are automatic estimates and are not reviewed.
@@ -177,7 +278,7 @@ export function NaturalEventDetail({
           <p>{d.countries.join(', ')}</p>
         </Section>
       )}
-      {mode === 'meteorologist' && (
+      {pro && (
         <Section title="Record">
           <DataRows
             rows={[
