@@ -37,7 +37,7 @@ export function SidebarBody({ compact = false }: { compact?: boolean }) {
   const events = useVisibleEvents();
   return (
     <>
-      <div className="shrink-0 px-2.5">
+      <div className="shrink-0 px-2">
         <CategoryBar withOther={pro} />
       </div>
       {pro ? (
@@ -46,12 +46,12 @@ export function SidebarBody({ compact = false }: { compact?: boolean }) {
         </div>
       ) : (
         !compact && (
-          <div className="shrink-0 px-3 pt-3">
+          <div className="mx-2 mt-2.5 shrink-0 border-t border-line px-0 pt-3">
             <Briefing events={events} />
           </div>
         )
       )}
-      <div className="mx-3 mt-2 h-px shrink-0 bg-line" aria-hidden />
+      <div className="mx-4 mt-2.5 h-px shrink-0 bg-line" aria-hidden />
       <EventList className="flex-1" />
     </>
   );

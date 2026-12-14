@@ -54,7 +54,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'relative inline-flex items-center rounded-[10px] bg-surface-raised p-0.5 shadow-hairline',
+        'relative inline-flex items-center rounded-md bg-surface-raised p-0.5 shadow-hairline',
         stretch && 'flex w-full',
         className,
       )}
@@ -87,7 +87,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 transition={spring.snappy}
-                className="absolute inset-0 -z-10 rounded-sm bg-active shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_1px_2px_0_rgb(0_0_0/0.25)]"
+                className="absolute inset-0 -z-10 rounded-sm bg-active"
               />
             )}
             {option.label}

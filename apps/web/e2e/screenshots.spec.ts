@@ -18,6 +18,8 @@ async function open(page: Page, at = '25,125') {
 
 test('explorer overview', async ({ page }, info) => {
   await open(page);
+  // The panels fade in after the opening flight; wait for them to settle.
+  await page.waitForTimeout(2500);
   await page.screenshot(shot('explorer', info.project.name));
 });
 

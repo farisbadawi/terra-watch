@@ -99,7 +99,7 @@ export function EventList({ className }: { className?: string }) {
 
   return (
     <section aria-label="Events" className={cn('flex min-h-0 flex-col', className)}>
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
         <SegmentedControl<SortKey>
           label="Sort events"
           size="sm"
@@ -217,7 +217,7 @@ function RowSkeletons({ dense }: { dense: boolean }) {
     <div aria-hidden className="flex flex-col">
       {Array.from({ length: 9 }, (_, i) => (
         <div key={i} className={cn('flex items-center gap-3 px-2.5', dense ? 'h-9' : 'h-[60px]')}>
-          <Skeleton className={cn('rounded-full', dense ? 'size-5' : 'size-8')} />
+          <Skeleton className={cn('rounded-sm', dense ? 'size-3.5' : 'size-5')} />
           <div className="flex flex-1 flex-col gap-1.5">
             <Skeleton className="h-3 w-3/4" />
             {!dense && <Skeleton className="h-2.5 w-1/2" />}

@@ -100,7 +100,7 @@ const GROUP_COLOR: Record<HazardGroup, string> = {
 const measure = document.createElement('canvas').getContext('2d');
 const labelWidth = (text: string) => {
   if (!measure) return text.length * 7 + 14;
-  measure.font = "600 12px 'Inter Variable', ui-sans-serif, system-ui, sans-serif";
+  measure.font = "600 12px 'Geist Variable', ui-sans-serif, system-ui, sans-serif";
   return Math.ceil(measure.measureText(text).width) + 14;
 };
 

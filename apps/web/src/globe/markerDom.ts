@@ -1,8 +1,10 @@
 import type { HazardEvent, PictogramId } from '@terra/shared';
-import { PICTOGRAMS } from '../design/pictograms';
+import { PICTOGRAMS, PICTOGRAM_GRID } from '../design/pictograms';
 import type { PointStyle } from './layers/HtmlPointLayer';
 
-const INK = '#0b0d12';
+const INK = '#0b0c0f';
+/** Heavier than in panels: inside a disc the glyph is small and dark on a bright color. */
+const MARKER_STROKE = 2.2;
 const svgCache = new Map<string, string>();
 
 /** A pictogram as an inline SVG string (same paths as the interface icons). */
@@ -12,12 +14,12 @@ export function pictogramSvg(id: PictogramId, color = INK): string {
   if (hit) return hit;
   const parts = PICTOGRAMS[id]
     .map((p) =>
-      p.stroke
-        ? `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="${p.stroke}" stroke-linecap="round" stroke-linejoin="round"/>`
-        : `<path d="${p.d}" fill="${color}"/>`,
+      p.fill
+        ? `<path d="${p.d}" fill="${color}"/>`
+        : `<path d="${p.d}" fill="none" stroke="${color}" stroke-width="${MARKER_STROKE}" stroke-linecap="round" stroke-linejoin="round"/>`,
     )
     .join('');
-  const svg = `<svg viewBox="0 0 256 256" aria-hidden="true" focusable="false">${parts}</svg>`;
+  const svg = `<svg viewBox="0 0 ${PICTOGRAM_GRID} ${PICTOGRAM_GRID}" aria-hidden="true" focusable="false">${parts}</svg>`;
   svgCache.set(key, svg);
   return svg;
 }

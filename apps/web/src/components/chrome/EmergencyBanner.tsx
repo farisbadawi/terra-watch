@@ -1,5 +1,5 @@
-import { isAlert, type AlertEvent } from '@terra/shared';
-import { ChevronRight, Siren } from 'lucide-react';
+import { HAZARDS, isAlert, type AlertEvent } from '@terra/shared';
+import { ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useRef } from 'react';
 import { spring } from '../../design/motion';
@@ -8,6 +8,7 @@ import { useNow } from '../../lib/hooks';
 import { significance } from '../../lib/hazardFormat';
 import { useAppStore } from '../../state/store';
 import { cn } from '../ui/cn';
+import { HazardBadge } from '../ui/HazardGlyph';
 
 /**
  * A single pill under the top bar while tornado warnings or emergencies are in
@@ -72,42 +73,31 @@ export function EmergencyBanner({ className }: { className?: string }) {
             type="button"
             onClick={step}
             className={cn(
-              'group glass-strong flex h-9 items-center gap-2 rounded-full pr-2.5 pl-2 text-sm font-medium text-ink transition-transform active:scale-[0.98]',
+              'group flex h-9 items-center gap-2 rounded-full pr-2.5 pl-2 text-sm font-medium transition-transform active:scale-[0.98]',
+              // An emergency is the one thing allowed to shout: a solid magenta bar, dark text.
+              emergency ? 'bg-[#ff4dd8] text-[#1a0016] shadow-popover' : 'glass-strong text-ink',
             )}
-            style={{
-              boxShadow: emergency
-                ? 'inset 0 0 0 1.5px #ff4dd8, 0 0 24px -4px color-mix(in oklab, #ff4dd8 70%, transparent)'
-                : 'inset 0 0 0 1px color-mix(in oklab, var(--color-hazard-tornado) 55%, transparent), 0 0 18px -6px var(--color-hazard-tornado)',
-            }}
           >
-            <span
-              className="relative flex size-6 items-center justify-center rounded-full"
-              style={{
-                background: emergency
-                  ? '#ff4dd8'
-                  : 'color-mix(in oklab, var(--color-hazard-tornado) 28%, transparent)',
-              }}
-            >
-              <span
-                className="absolute inset-0 rounded-full motion-safe:animate-ping"
-                style={{
-                  background: emergency ? '#ff4dd8' : 'var(--color-hazard-tornado)',
-                  opacity: 0.35,
-                }}
-                aria-hidden
-              />
-              <Siren
-                className={cn('relative size-3.5', emergency ? 'text-[#1a0016]' : 'text-ink')}
-                aria-hidden
-              />
-            </span>
+            {emergency ? (
+              <span className="relative ml-1 flex size-2" aria-hidden>
+                <span className="absolute inset-0 rounded-full bg-[#1a0016] motion-safe:animate-ping" />
+                <span className="relative size-2 rounded-full bg-[#1a0016]" />
+              </span>
+            ) : (
+              <HazardBadge meta={HAZARDS.tornado} variant="disc" size="sm" />
+            )}
             <span className="num max-w-[60vw] truncate">{label}</span>
             {pds && (
               <span className="rounded-full bg-status-warn/18 px-1.5 py-0.5 text-2xs font-semibold text-status-warn uppercase">
                 PDS
               </span>
             )}
-            <span className="flex items-center text-xs text-ink-3 group-hover:text-ink-2">
+            <span
+              className={cn(
+                'flex items-center text-xs',
+                emergency ? 'text-[#1a0016]/70' : 'text-ink-3 group-hover:text-ink-2',
+              )}
+            >
               {list.length > 1 ? 'Next' : 'View'}
               <ChevronRight
                 className="size-3.5 transition-transform group-hover:translate-x-0.5"

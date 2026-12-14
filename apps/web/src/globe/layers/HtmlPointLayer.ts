@@ -90,10 +90,10 @@ export function ageOpacity(ageMs: number): number {
 
 const measure =
   typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
-/** Label width without touching layout: the label is 12 px semibold Inter with 7 px padding each side. */
+/** Label width without touching layout: the label is 12 px semibold Geist with 7 px padding each side. */
 function labelWidth(text: string): number {
   if (!measure) return text.length * 7 + 14;
-  measure.font = "600 12px 'Inter Variable', ui-sans-serif, system-ui, sans-serif";
+  measure.font = "600 12px 'Geist Variable', ui-sans-serif, system-ui, sans-serif";
   return Math.ceil(measure.measureText(text).width) + 14;
 }
 
