@@ -4,8 +4,10 @@
  * generate utilities; the globe engine reads the same custom properties at
  * runtime, so nothing is defined twice.
  *
- * The interface is neutral graphite with a white accent, so the hazard colors
- * are the only saturated color on screen and always carry meaning.
+ * The interface is an instrument, not a toy: solid graphite panels, one
+ * typeface, a white accent. The hazard colors are the only saturated color on
+ * screen, they appear as thin marks rather than filled shapes, and they always
+ * carry meaning.
  *
  * Palettes were validated with the dataviz palette checker:
  *   hazards   all-pairs CVD dE 9.1 (target 8), normal vision dE 17.3 (floor 15)
@@ -17,8 +19,8 @@
  */
 
 @theme static {
-  /* Typography: Inter with optical sizing (text cuts small, display cuts large). */
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Typography: Geist, one family for everything. Hierarchy comes from size and weight. */
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Only for code or raw identifiers. Data readouts use the sans with tabular figures. */
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
@@ -34,15 +36,15 @@
   --text-md--line-height: 1.375rem;
   --text-lg: 1.0625rem;
   --text-lg--line-height: 1.5rem;
-  --text-xl: 1.375rem;
+  --text-xl: 1.5rem;
   --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.875rem;
+  --text-2xl: 2rem;
   --text-2xl--line-height: 2.25rem;
-  --text-hero: 3rem;
+  --text-hero: 3.5rem;
   --text-hero--line-height: 1;
 
-  --tracking-tightest: -0.035em;
-  --tracking-tight: -0.015em;
+  --tracking-tightest: -0.045em;
+  --tracking-tight: -0.025em;
   --tracking-label: 0;
 
   /* Spacing uses Tailwind's 4px step (--spacing: 0.25rem). Layout constants: */
@@ -52,12 +54,12 @@
   --spacing-detail: 24.5rem;
 
   /* Radii */
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 24px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -74,25 +76,21 @@
   --animate-shimmer: shimmer 1.8s linear infinite;
   --animate-spin-slow: spin 1.2s linear infinite;
 
-  /* Elevation and glass */
-  --blur-glass: 28px;
-  --blur-glass-strong: 36px;
-
   /* Semantic colors (dark is the default) */
   --color-space: #040506;
   --color-canvas: #08090b;
-  --color-surface: rgb(16 17 21 / 0.8);
-  --color-surface-strong: rgb(21 22 27 / 0.94);
-  --color-surface-solid: #15161a;
-  --color-surface-raised: rgb(255 255 255 / 0.045);
-  --color-hover: rgb(255 255 255 / 0.06);
-  --color-active: rgb(255 255 255 / 0.1);
-  --color-line: rgb(255 255 255 / 0.075);
-  --color-line-strong: rgb(255 255 255 / 0.14);
-  --color-ink: #f5f6f8;
-  --color-ink-2: #b7bbc3;
-  --color-ink-3: #8b909a;
-  --color-accent: #f5f6f8;
+  --color-surface: #0f1012;
+  --color-surface-strong: #16171a;
+  --color-surface-solid: #0f1012;
+  --color-surface-raised: rgb(255 255 255 / 0.04);
+  --color-hover: rgb(255 255 255 / 0.055);
+  --color-active: rgb(255 255 255 / 0.095);
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.15);
+  --color-ink: #f4f4f5;
+  --color-ink-2: #a9abb2;
+  --color-ink-3: #82858e;
+  --color-accent: #f4f4f5;
   --color-accent-text: #ffffff;
   --color-accent-ink: #0b0c0f;
   --color-accent-soft: rgb(255 255 255 / 0.08);
@@ -124,12 +122,8 @@
   --color-severity-4: #b8267c;
 
   --shadow-hairline: inset 0 0 0 1px var(--color-line);
-  --shadow-panel:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.07),
-    0 2px 6px -1px rgb(0 0 0 / 0.3), 0 18px 48px -16px rgb(0 0 0 / 0.6);
-  --shadow-popover:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.1),
-    0 4px 12px -2px rgb(0 0 0 / 0.35), 0 24px 56px -18px rgb(0 0 0 / 0.7);
+  --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 40px -20px rgb(0 0 0 / 0.7);
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.11), 0 20px 48px -16px rgb(0 0 0 / 0.75);
   --shadow-glow-accent: 0 0 0 1px var(--color-accent-line), 0 0 24px -6px rgb(255 255 255 / 0.25);
 }
 
@@ -149,24 +143,24 @@
   --globe-rim: #5b8cff;
 }
 
-/* Light theme: white glass, the globe floats in a pale studio sky. */
+/* Light theme: white paper panels, the globe floats in a pale studio sky. */
 :root[data-theme='light'] {
   color-scheme: light;
   --color-space: #e3e7ee;
   --color-canvas: #f1f3f6;
-  --color-surface: rgb(252 252 253 / 0.82);
-  --color-surface-strong: rgb(255 255 255 / 0.95);
+  --color-surface: #ffffff;
+  --color-surface-strong: #ffffff;
   --color-surface-solid: #ffffff;
   --color-surface-raised: rgb(15 20 30 / 0.035);
   --color-hover: rgb(15 20 30 / 0.05);
   --color-active: rgb(15 20 30 / 0.085);
   --color-line: rgb(15 20 30 / 0.09);
   --color-line-strong: rgb(15 20 30 / 0.16);
-  --color-ink: #0c0e12;
-  --color-ink-2: #434852;
-  --color-ink-3: #636975;
-  --color-accent: #0c0e12;
-  --color-accent-text: #0c0e12;
+  --color-ink: #09090b;
+  --color-ink-2: #45474e;
+  --color-ink-3: #666972;
+  --color-accent: #09090b;
+  --color-accent-text: #09090b;
   --color-accent-ink: #ffffff;
   --color-accent-soft: rgb(15 20 30 / 0.06);
   --color-accent-line: rgb(15 20 30 / 0.22);
@@ -192,12 +186,8 @@
   --color-severity-3: #a3301e;
   --color-severity-4: #7b1d4c;
 
-  --shadow-panel:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.8), 0 0 0 1px rgb(15 20 30 / 0.07),
-    0 2px 6px -1px rgb(15 20 30 / 0.08), 0 18px 44px -18px rgb(15 20 30 / 0.28);
-  --shadow-popover:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(15 20 30 / 0.1),
-    0 4px 12px -2px rgb(15 20 30 / 0.1), 0 24px 56px -20px rgb(15 20 30 / 0.32);
+  --shadow-panel: 0 0 0 1px rgb(15 20 30 / 0.08), 0 16px 40px -22px rgb(15 20 30 / 0.3);
+  --shadow-popover: 0 0 0 1px rgb(15 20 30 / 0.11), 0 20px 48px -18px rgb(15 20 30 / 0.34);
   --shadow-glow-accent: 0 0 0 1px var(--color-accent-line), 0 0 18px -6px rgb(15 20 30 / 0.2);
 }
 

@@ -7,7 +7,7 @@
  * its pictogram, minor events are small dots, and labels are dark pills.
  */
 import type { PictogramId } from '@terra/shared';
-import { PICTOGRAMS } from '../design/pictograms';
+import { PICTOGRAMS, PICTOGRAM_GRID } from '../design/pictograms';
 
 const cache = new Map<string, string>();
 
@@ -28,7 +28,7 @@ function sprite(
   return url;
 }
 
-const FONT_FAMILY = "'Inter Variable', ui-sans-serif, system-ui, sans-serif";
+const FONT_FAMILY = "'Geist Variable', ui-sans-serif, system-ui, sans-serif";
 const LABEL_FONT = `600 24px ${FONT_FAMILY}`;
 
 /** Sprites with text are only cached once the web font is ready, so none keep a fallback face. */
@@ -53,7 +53,7 @@ const path2d = (d: string) => {
   return p;
 };
 
-/** Draws a pictogram (256 unit grid) centered at (cx, cy) with the given size. */
+/** Draws a pictogram centered at (cx, cy) with the given size. */
 function drawPictogram(
   ctx: CanvasRenderingContext2D,
   id: PictogramId,
@@ -64,17 +64,17 @@ function drawPictogram(
 ) {
   ctx.save();
   ctx.translate(cx - size / 2, cy - size / 2);
-  ctx.scale(size / 256, size / 256);
+  ctx.scale(size / PICTOGRAM_GRID, size / PICTOGRAM_GRID);
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (const part of PICTOGRAMS[id]) {
-    if (part.stroke) {
-      ctx.lineWidth = part.stroke;
-      ctx.stroke(path2d(part.d));
-    } else {
+    if (part.fill) {
       ctx.fill(path2d(part.d));
+    } else {
+      ctx.lineWidth = 2.2;
+      ctx.stroke(path2d(part.d));
     }
   }
   ctx.restore();

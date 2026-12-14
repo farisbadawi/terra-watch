@@ -62,6 +62,7 @@ export function MapKey() {
           <li key={g} className="flex items-center gap-2 text-sm text-ink-2">
             <HazardBadge
               meta={HAZARDS[GROUP_LABELS[g].hazard]}
+              variant="disc"
               size="sm"
               muted={!layers.groups[g]}
             />
@@ -79,8 +80,8 @@ export function MapKey() {
                 className="size-1.5 rounded-full"
                 style={{ background: `var(${quake.colorToken})` }}
               />
-              <HazardBadge meta={quake} size="xs" />
-              <HazardBadge meta={quake} size="sm" />
+              <HazardBadge meta={quake} variant="disc" size="xs" />
+              <HazardBadge meta={quake} variant="disc" size="md" />
             </span>
           }
           title="Bigger means stronger"
@@ -88,9 +89,13 @@ export function MapKey() {
         />
         <Row
           icon={
-            <span className="relative">
-              <HazardBadge meta={quake} size="sm" />
-              <span className="absolute -top-px -right-px size-2.5 rounded-full border-2 border-surface-solid bg-status-ok" />
+            <span
+              className="flex rounded-full"
+              style={{
+                boxShadow: `0 0 0 2.5px var(--color-surface-strong), 0 0 0 4px color-mix(in oklab, var(${quake.colorToken}) 60%, transparent)`,
+              }}
+            >
+              <HazardBadge meta={quake} variant="disc" size="sm" />
             </span>
           }
           title={pro ? 'Under an hour old, or ongoing' : 'New or still happening'}
@@ -99,9 +104,9 @@ export function MapKey() {
         <Row
           icon={
             <span
-              className="num flex size-7 items-center justify-center rounded-full bg-[#0e0f13] text-[11px] font-semibold text-[#f5f6f8]"
+              className="num flex size-7 items-center justify-center rounded-full bg-[#0f1012] text-[11px] font-semibold text-[#f4f4f5]"
               style={{
-                boxShadow: `inset 0 0 0 2px var(--globe-hazard-earthquake), 0 2px 6px -2px rgb(0 0 0 / 0.5)`,
+                boxShadow: `inset 0 0 0 1.5px var(--globe-hazard-earthquake)`,
               }}
             >
               12

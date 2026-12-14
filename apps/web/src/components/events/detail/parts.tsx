@@ -104,12 +104,9 @@ export function DetailShell({
         <div
           aria-hidden
           className={cn(
-            'duration-base absolute inset-0 border-b border-line bg-surface-strong backdrop-blur-xl transition-opacity ease-standard',
+            'duration-base absolute inset-0 border-b border-line bg-surface transition-opacity ease-standard',
             scrolled ? 'opacity-100' : 'opacity-0',
           )}
-          style={{
-            backgroundImage: `linear-gradient(color-mix(in oklab, var(${meta.colorToken}) 8%, transparent), color-mix(in oklab, var(${meta.colorToken}) 8%, transparent))`,
-          }}
         />
         <div
           aria-hidden
@@ -121,7 +118,9 @@ export function DetailShell({
           <HazardBadge meta={meta} glyph={glyphFor(event)} size="md" />
           <span className="min-w-0">
             <span className="block truncate text-xs text-ink-3">{label}</span>
-            <span className="block truncate text-sm font-semibold text-ink">{shown}</span>
+            <span className="block truncate text-sm font-semibold tracking-tight text-ink">
+              {shown}
+            </span>
           </span>
         </div>
         <div className="pointer-events-auto relative ml-auto flex shrink-0 items-center gap-0.5">
@@ -145,20 +144,15 @@ export function DetailShell({
         onScroll={onScroll}
         className="min-h-0 flex-1 scroll-pt-16 overflow-y-auto overscroll-contain"
       >
-        <header
-          className="relative px-5 pt-5 pb-5"
-          style={{
-            background: `linear-gradient(180deg, color-mix(in oklab, var(${meta.colorToken}) 16%, transparent), transparent)`,
-          }}
-        >
-          <div className="flex">
-            <HazardBadge meta={meta} glyph={glyphFor(event)} size="lg" />
-          </div>
-          <p className="mt-4 text-sm font-medium text-ink-2">{label}</p>
+        <header className="relative px-5 pt-5 pb-5">
+          <p className="flex items-center gap-2 pr-16 text-sm font-medium text-ink-2">
+            <HazardBadge meta={meta} glyph={glyphFor(event)} size="sm" />
+            {label}
+          </p>
           <h2
             ref={heading}
             id="event-title"
-            className="mt-0.5 text-xl font-semibold tracking-tight text-balance text-ink"
+            className="mt-3 text-xl leading-7 font-semibold tracking-tight text-balance text-ink"
           >
             {hidden && <span className="sr-only">{hidden}</span>}
             {shown}

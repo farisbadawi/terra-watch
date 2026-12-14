@@ -7,7 +7,10 @@ import { Tooltip } from '../ui/Tooltip';
 import { useGroupCounts } from '../events/useVisibleEvents';
 import { useEarthquakes, useLiveEvents } from '../../data/queries';
 
-/** One tile per hazard: its badge, a short name, and how many are on the map. Tap to show or hide. */
+/**
+ * The map's legend, and its filter: one line per hazard with its mark, its name, and how many
+ * are on the map. Tap to show or hide.
+ */
 export function CategoryBar({ withOther = false }: { withOther?: boolean }) {
   const groups = useAppStore((s) => s.layers.groups);
   const toggle = useAppStore((s) => s.toggleGroup);
@@ -18,12 +21,7 @@ export function CategoryBar({ withOther = false }: { withOther?: boolean }) {
   const pending = (g: HazardGroup) => (g === 'earthquakes' ? quakesPending : livePending);
   const list: HazardGroup[] = withOther ? [...HAZARD_GROUPS, 'other'] : [...HAZARD_GROUPS];
   return (
-    <div
-      role="group"
-      aria-label="Show hazards"
-      className="grid gap-0.5 [&>*]:min-w-0"
-      style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}
-    >
+    <div role="group" aria-label="Show hazards" className="grid grid-cols-2 gap-x-1 [&>*]:min-w-0">
       {list.map((g) => {
         const copy = GROUP_LABELS[g];
         const on = groups[g];
@@ -41,22 +39,23 @@ export function CategoryBar({ withOther = false }: { withOther?: boolean }) {
               aria-label={`${copy.long}, ${pending(g) ? 'loading' : counts[g]}`}
               onClick={() => toggle(g)}
               className={cn(
-                'duration-fast flex w-full flex-col items-center gap-1 rounded-lg pt-2 pb-1.5 transition-colors hover:bg-hover',
+                'duration-fast flex w-full items-center gap-2.5 rounded-md px-2 transition-colors hover:bg-hover',
+                withOther ? 'h-7' : 'h-8',
               )}
             >
-              <HazardBadge meta={HAZARDS[copy.hazard]} size="md" muted={!on} />
+              <HazardBadge meta={HAZARDS[copy.hazard]} size="sm" muted={!on} />
               <span
                 className={cn(
-                  'w-full truncate text-center text-[11px] leading-tight font-medium tracking-[-0.025em]',
-                  on ? 'text-ink' : 'text-ink-2',
+                  'min-w-0 flex-1 truncate text-left text-sm',
+                  on ? 'font-medium text-ink' : 'text-ink-3 line-through decoration-line-strong',
                 )}
               >
-                {withOther ? copy.tiny : copy.short}
+                {copy.short}
               </span>
               {pending(g) ? (
-                <span className="h-[11px] w-5 animate-pulse rounded-full bg-hover" aria-hidden />
+                <span className="h-2.5 w-5 animate-pulse rounded-full bg-hover" aria-hidden />
               ) : (
-                <span className="num text-[11px] leading-none text-ink-3">
+                <span className="num text-sm text-ink-3">
                   {on ? counts[g].toLocaleString('en-US') : 'Off'}
                 </span>
               )}

@@ -1,32 +1,39 @@
 import type { HazardMeta, PictogramId } from '@terra/shared';
-import { PICTOGRAMS } from '../../design/pictograms';
+import { PICTOGRAMS, PICTOGRAM_GRID, PICTOGRAM_STROKE } from '../../design/pictograms';
 import { cn } from './cn';
 
 /** A hazard pictogram on its own, in any color. */
 export function HazardGlyph({
   glyph,
   color = 'currentColor',
+  weight = PICTOGRAM_STROKE,
   className,
 }: {
   glyph: HazardMeta['glyph'] | PictogramId;
   color?: string;
+  /** Line weight in grid units. Heavier inside a map disc, where the glyph is small and dark. */
+  weight?: number;
   className?: string;
 }) {
   return (
-    <svg viewBox="0 0 256 256" aria-hidden className={cn('size-4 shrink-0', className)}>
+    <svg
+      viewBox={`0 0 ${PICTOGRAM_GRID} ${PICTOGRAM_GRID}`}
+      aria-hidden
+      className={cn('size-4 shrink-0', className)}
+    >
       {PICTOGRAMS[glyph].map((part, i) =>
-        part.stroke ? (
+        part.fill ? (
+          <path key={i} d={part.d} fill={color} />
+        ) : (
           <path
             key={i}
             d={part.d}
             fill="none"
             stroke={color}
-            strokeWidth={part.stroke}
+            strokeWidth={weight}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-        ) : (
-          <path key={i} d={part.d} fill={color} />
         ),
       )}
     </svg>
@@ -34,51 +41,62 @@ export function HazardGlyph({
 }
 
 const SIZES = {
-  xs: { box: 'size-5', glyph: 'size-3' },
-  sm: { box: 'size-6', glyph: 'size-3.5' },
-  md: { box: 'size-8', glyph: 'size-[18px]' },
-  lg: { box: 'size-10', glyph: 'size-[22px]' },
-  xl: { box: 'size-12', glyph: 'size-7' },
+  xs: { mark: 'size-3.5', disc: 'size-4', inDisc: 'size-2.5' },
+  sm: { mark: 'size-4', disc: 'size-5', inDisc: 'size-3' },
+  md: { mark: 'size-5', disc: 'size-6', inDisc: 'size-4' },
+  lg: { mark: 'size-6', disc: 'size-8', inDisc: 'size-5' },
+  xl: { mark: 'size-8', disc: 'size-10', inDisc: 'size-6' },
 } as const;
 
 /**
- * The hazard's badge: its signature color as a disc with its pictogram inside,
- * the same mark the globe draws. `muted` greys it out (a hazard switched off).
+ * A hazard's mark. In panels it is the pictogram alone, drawn in the hazard's
+ * signature color: thin and quiet, so a list of thirty events is not thirty
+ * colored buttons. `variant="disc"` draws it the way the map does (a solid
+ * disc with the pictogram in dark ink) for the places that explain the map.
+ * `muted` greys it out (a hazard switched off).
  */
 export function HazardBadge({
   meta,
   glyph,
   size = 'md',
   muted = false,
+  variant = 'mark',
   className,
 }: {
   meta: Pick<HazardMeta, 'glyph' | 'colorToken'>;
   glyph?: PictogramId;
   size?: keyof typeof SIZES;
   muted?: boolean;
+  variant?: 'mark' | 'disc';
   className?: string;
 }) {
   const s = SIZES[size];
+  const color = `var(${meta.colorToken})`;
+  if (variant === 'disc') {
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          'inline-flex shrink-0 items-center justify-center rounded-full',
+          s.disc,
+          className,
+        )}
+        style={{ background: muted ? 'var(--color-active)' : color }}
+      >
+        <HazardGlyph
+          glyph={glyph ?? meta.glyph}
+          color={muted ? 'var(--color-ink-3)' : 'var(--color-badge-ink)'}
+          weight={2.2}
+          className={s.inDisc}
+        />
+      </span>
+    );
+  }
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'duration-fast inline-flex shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow]',
-        s.box,
-        className,
-      )}
-      style={{
-        background: muted ? 'var(--color-active)' : `var(${meta.colorToken})`,
-        boxShadow: muted
-          ? 'none'
-          : 'inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 1px 2px rgb(0 0 0 / 0.25)',
-      }}
-    >
-      <HazardGlyph
-        glyph={glyph ?? meta.glyph}
-        color={muted ? 'var(--color-ink-3)' : 'var(--color-badge-ink)'}
-        className={s.glyph}
-      />
-    </span>
+    <HazardGlyph
+      glyph={glyph ?? meta.glyph}
+      color={muted ? 'var(--color-ink-3)' : color}
+      className={cn('duration-fast transition-opacity', s.mark, muted && 'opacity-70', className)}
+    />
   );
 }

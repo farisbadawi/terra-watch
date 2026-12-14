@@ -56,20 +56,12 @@ export const EventRow = memo(function EventRow({
       onFocus={() => onHover(event.id)}
       onBlur={() => onHover(null)}
       className={cn(
-        'group duration-fast flex w-full items-center rounded-lg text-left transition-colors',
+        'group duration-fast flex w-full items-center rounded-md text-left transition-colors',
         dense ? 'h-9 gap-2.5 px-2' : 'h-[60px] gap-3 px-2.5',
         selected ? 'bg-active' : 'hover:bg-hover',
       )}
     >
-      <span className="relative">
-        <HazardBadge meta={meta} glyph={glyphFor(event)} size={dense ? 'xs' : 'md'} />
-        {ongoing && !dense && (
-          <span
-            className="absolute -top-px -right-px size-2.5 rounded-full border-2 border-surface-solid bg-status-ok"
-            aria-label="Ongoing or under an hour old"
-          />
-        )}
-      </span>
+      <HazardBadge meta={meta} glyph={glyphFor(event)} size={dense ? 'xs' : 'md'} />
       {dense ? (
         <>
           <span className="min-w-0 flex-1 truncate text-sm text-ink" title={event.title}>
@@ -92,18 +84,25 @@ export const EventRow = memo(function EventRow({
         <>
           <span className="min-w-0 flex-1">
             <span
-              className="block truncate text-[14px] leading-5 font-medium text-ink"
+              className="block truncate text-base leading-5 font-medium text-ink"
               title={event.title}
             >
               {rowTitle(event)}
             </span>
-            <span className="mt-0.5 block truncate text-xs text-ink-3">
-              {subtitleFor(event, now)}
+            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-3">
+              {ongoing && (
+                <span
+                  role="img"
+                  className="size-1.5 shrink-0 rounded-full bg-status-ok"
+                  aria-label="Ongoing or under an hour old"
+                />
+              )}
+              <span className="truncate">{subtitleFor(event, now)}</span>
             </span>
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1.5 pl-1">
             {metric.value && (
-              <span className="num text-[14px] leading-none font-semibold text-ink">
+              <span className="num text-base leading-none font-semibold tracking-tight text-ink">
                 {metric.value}
                 {metric.caption && (
                   <span className="ml-1 text-[11px] font-normal text-ink-3">{metric.caption}</span>

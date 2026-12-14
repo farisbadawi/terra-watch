@@ -326,7 +326,7 @@ export class RadarRenderer {
     // but clear of the storm, which usually sits in the middle.
     const bearing = Math.abs(v.cx) + Math.abs(v.cy) < 1 ? Math.PI / 4 : Math.atan2(v.cy, v.cx);
     const offsets = [0.75, -0.75, 1.15, -1.15, 1.55, -1.55, 0.4, -0.4];
-    ctx.font = '500 10px "Inter Variable", system-ui, sans-serif';
+    ctx.font = '500 10px "Geist Variable", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // Where the site marker or the arrow toward it sits, so ring labels stay clear of it.
@@ -371,7 +371,7 @@ export class RadarRenderer {
 
     // Towns.
     ctx.textAlign = 'left';
-    ctx.font = '500 11px "Inter Variable", system-ui, sans-serif';
+    ctx.font = '500 11px "Geist Variable", system-ui, sans-serif';
     for (const t of map.towns) {
       const [px, py] = project(v, t.x, t.y);
       const tw = ctx.measureText(t.name).width;
@@ -399,7 +399,7 @@ export class RadarRenderer {
       ctx.arc(sx, sy, 1.6, 0, Math.PI * 2);
       ctx.fillStyle = 'rgb(14 16 20)';
       ctx.fill();
-      ctx.font = '600 11px "Inter Variable", system-ui, sans-serif';
+      ctx.font = '600 11px "Geist Variable", system-ui, sans-serif';
       ctx.textAlign = 'left';
       halo(ctx, 'Radar', sx + 8, sy + 0.5, 'rgb(255 255 255)');
     } else {
@@ -422,7 +422,7 @@ export class RadarRenderer {
       ctx.fill();
       ctx.restore();
       const miles = Math.round(Math.hypot(v.cx, v.cy) / KM_PER_MILE);
-      ctx.font = '600 10px "Inter Variable", system-ui, sans-serif';
+      ctx.font = '600 10px "Geist Variable", system-ui, sans-serif';
       ctx.textAlign = dx > 0 ? 'right' : 'left';
       halo(
         ctx,

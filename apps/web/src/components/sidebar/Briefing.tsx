@@ -17,7 +17,7 @@ export function Briefing({ events }: { events: readonly HazardEvent[] }) {
   if (lines.length === 0) return null;
   return (
     <section aria-labelledby="briefing-title" className="flex flex-col gap-1">
-      <h2 id="briefing-title" className="eyebrow px-1 pb-1">
+      <h2 id="briefing-title" className="label px-2 pb-0.5">
         Right now
       </h2>
       {/* On short windows only the two most important lines, so the list keeps its room. */}
@@ -32,16 +32,16 @@ export function Briefing({ events }: { events: readonly HazardEvent[] }) {
             <button
               type="button"
               onClick={() => select(line.focus.id, { fly: true })}
-              className="group duration-fast flex w-full items-start gap-3 rounded-lg px-1 py-1.5 text-left transition-colors hover:bg-hover"
+              className="group duration-fast flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-hover"
             >
               <HazardBadge
                 meta={HAZARDS[line.focus.hazardType]}
                 glyph={glyphFor(line.focus)}
                 size="sm"
-                className="mt-px"
+                className="mt-[3px]"
               />
-              <span className="min-w-0 flex-1 text-sm leading-snug text-ink-2">
-                <span className="font-semibold text-ink">{line.lead}</span>
+              <span className="min-w-0 flex-1 text-base leading-[1.4] text-ink-2">
+                <span className="font-medium text-ink">{line.lead}</span>
                 {line.rest}
               </span>
               <ArrowUpRight
