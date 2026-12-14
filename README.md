@@ -4,6 +4,10 @@ A live 3D globe of natural hazards and the history behind them, built for two au
 
 > **Not an official warning system.** Terra Watch aggregates and visualizes data published by official monitoring agencies. For safety decisions, follow your local emergency authorities and national warning services.
 
+**Source:** https://github.com/farisbadawi/terra-watch
+
+**Try it:** there is no hosted copy yet. Terra Watch needs its own small server to collect and decode the agency data, so it cannot run from a static page. It runs locally in two commands and needs no keys or accounts: see [Quick start](#quick-start). To put it online, see [Hosting it](#hosting-it).
+
 ![Terra Watch, Explorer mode](docs/images/desktop-explorer.jpg)
 
 | Meteorologist mode with the SPC outlook                      | A tornado warning                                           |
@@ -52,8 +56,10 @@ A live 3D globe of natural hazards and the history behind them, built for two au
 
 ### The redesign and the Map view
 
-- A neutral graphite interface where only hazard colors carry color, one sidebar (search, hazard tiles, a plain language briefing, every event), a toolbar, and map controls with a live compass. New mark: the planet's limb at sunrise.
-- Razor sharp hazard markers: vector pictogram badges drawn as DOM over the globe and the map, labels that never overlap, quiet clusters.
+- An interface built like an instrument: solid graphite panels (white in the light theme), one typeface (Geist), and no glass, blur, or glow. Only hazard colors carry color. See [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+- One sidebar: search, a map legend that doubles as the hazard filter (name and live count for each), a plain language briefing, and every event.
+- Hazard pictograms drawn for Terra Watch as one set, with a single line weight: a seismogram trace for earthquakes, the weather chart symbol for tropical cyclones, and so on. In panels a hazard is that thin line in its color; on the map it is a flat disc.
+- Razor sharp hazard markers, drawn as DOM over the globe and the map, with labels that never overlap and quiet clusters.
 - Smooth navigation at 60 fps: drag to spin, scroll to zoom toward the cursor, right drag to tilt, double click to dive in, N to face north.
 - **Map view** (`M`, or keep zooming in): OpenStreetMap streets down to building level, or satellite imagery with street names, with the same hazards on top. Zooming back out past the world returns to the globe at the same spot.
 - **Weather on the map**, each with a timeline you can play and scrub: live satellite (GOES, Himawari, Meteosat, every 10 minutes), worldwide infrared clouds, enhanced infrared, radar (US and Canada, every 5 minutes), worldwide rain, lightning, and daily snow cover, smoke, and sea temperature. Forecasts for the next 48 hours from NOAA GFS: animated wind, temperature, rain, and snow depth. Legends use each provider's own color map.
@@ -98,6 +104,15 @@ Secrets live in `.env` at the repository root, which is git ignored. `.env.examp
 | `VITE_API_BASE`         | web     | `/api`                             | Point the web app at a separately hosted API                                                                 |
 
 Everything works with no keys and no accounts, at no cost.
+
+## Hosting it
+
+Terra Watch is two parts, and a public copy needs both:
+
+1. **The server** (`apps/server`), a Node process. Any host that runs Node 22 works. Build with `npm run build`, start with `npm start`, set `HOST=0.0.0.0`, and set `CORS_ORIGINS` to the address the web app is served from. Add a contact email to `DATA_USER_AGENT` first, as the NWS asks.
+2. **The web app** (`apps/web/dist` after a build), plain static files. Serve them from the root of a domain (the build does not yet support a sub-path such as `user.github.io/terra-watch/`). Build with `VITE_API_BASE` set to the server's public `/api` address.
+
+A static host alone (GitHub Pages, for example) is not enough: without the server the globe loads but shows no events.
 
 ## Data sources
 
